@@ -132,7 +132,7 @@
   .gift-btn:active{transform:translateY(0)}
 
   .msg{
-    position:fixed;left:0;right:0;bottom:68px;text-align:center;pointer-events:none;
+    position:fixed;left:0;right:0;bottom:58px;text-align:center;pointer-events:none;
     color:rgba(255,244,246,0.96);z-index:4;padding:0 24px;
     font-family:Georgia,"Times New Roman",serif;
     text-shadow:0 2px 28px rgba(255,130,170,0.48),0 0 12px rgba(0,0,0,0.9);
@@ -838,7 +838,7 @@ void main(){
   p += tip * hv;
   vec3 q = uR * p;
   float w = 6.2 - q.z;
-  gl_Position = vec4(q.x*uF/uAsp, (q.y + 0.36)*uF, (-q.z*0.15 - uBias)*w, w);
+  gl_Position = vec4(q.x*uF/uAsp, (q.y + 0.58)*uF, (-q.z*0.15 - uBias)*w, w);
   gl_PointSize = uPs * 6.0 / w;
   vC = vec4(aCol, uAlpha * (1.0 - 0.45*tip));
 }`;
@@ -1292,7 +1292,7 @@ function frameLoop(now) {
   const cy = Math.cos(ay), sy = Math.sin(ay), cx = Math.cos(ax), sx = Math.sin(ax);
   const R = [cy, sx * sy, -cx * sy, 0, cx, sx, sy, -sx * cy, cx * cy];
   const I = [1, 0, 0, 0, 1, 0, 0, 0, 1];
-  const asp = cv.width / cv.height, baseF = Math.min(6 / 2.25, 6 * asp / 2.0);
+  const asp = cv.width / cv.height, baseF = Math.min(6 / 2.55, 6 * asp / 2.2);
   const basePs = Math.max(1.6, Math.min(cv.height, cv.width * 1.2) / 900 * 2.5);
 
   gl.depthMask(true); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
