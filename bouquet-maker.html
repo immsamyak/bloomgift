@@ -2,335 +2,606 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
-<title>BloomGift — Custom 3D Bouquet</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>BloomGift — Flower Shop</title>
 <style>
   :root{
-    --bg:#060407;
-    --panel:linear-gradient(165deg,rgba(24,15,23,0.84) 0%,rgba(12,8,13,0.88) 100%);
-    --border:rgba(255,214,228,0.16);
-    --accent:#f26b91;
-    --accent-soft:rgba(242,107,145,0.2);
-    --text:#fbf2f5;
-    --muted:rgba(255,220,232,0.62);
-    --shadow:0 18px 48px rgba(0,0,0,0.6),inset 0 1px 0 rgba(255,240,245,0.12);
+    --bg-deep:#08040a;
+    --bg-plum:#1a0c1b;
+    --panel-l:linear-gradient(180deg,rgba(66,35,57,0.44) 0%,rgba(22,12,21,0.78) 38%,rgba(15,9,16,0.88) 100%);
+    --panel-r:linear-gradient(180deg,rgba(32,19,31,0.82) 0%,rgba(16,10,17,0.90) 100%);
+    --border:rgba(255,205,225,0.14);
+    --border-strong:rgba(244,126,166,0.68);
+    --pink:#ea6b98;
+    --pink-hi:#f792b6;
+    --pink-deep:#b54070;
+    --text:#faf2f5;
+    --muted:rgba(255,228,238,0.58);
+    --card:rgba(255,255,255,0.032);
+    --card-border:rgba(255,212,228,0.10);
   }
   *{box-sizing:border-box}
-  html,body{margin:0;height:100%;background:radial-gradient(ellipse at 50% 42%,#160d16 0%,#060407 65%,#000 100%);overflow:hidden;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--text);-webkit-font-smoothing:antialiased}
-  canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
-  canvas:active{cursor:grabbing}
+  html,body{
+    margin:0;height:100%;overflow:hidden;color:var(--text);
+    background:
+      radial-gradient(ellipse 62% 58% at 50% 42%,rgba(92,34,72,0.42) 0%,rgba(28,11,26,0.52) 48%,rgba(8,4,10,1) 100%),
+      var(--bg-deep);
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
 
+  /* Subtle drifting ambient petals in background (non-blocking) */
+  .ambient-petals{position:fixed;inset:0;pointer-events:none;z-index:0;overflow:hidden}
+  .ap{
+    position:absolute;border-radius:60% 40% 60% 40%;opacity:0.42;filter:blur(1.2px);
+    background:radial-gradient(circle at 30% 30%,#ffc2d9,#d64e82 70%,#6b1b3e);
+    animation:drift linear infinite;
+  }
+  .ap:nth-child(1){width:22px;height:13px;left:28%;top:22%;transform:rotate(25deg);animation-duration:18s}
+  .ap:nth-child(2){width:30px;height:17px;left:64%;top:56%;transform:rotate(-22deg);opacity:0.5;filter:blur(0.6px);animation-duration:22s;animation-delay:-6s}
+  .ap:nth-child(3){width:18px;height:10px;left:32%;top:48%;transform:rotate(40deg);animation-duration:20s;animation-delay:-11s}
+  .ap:nth-child(4){width:34px;height:18px;left:29%;top:84%;transform:rotate(52deg);opacity:0.35;filter:blur(2px);animation-duration:26s;animation-delay:-3s}
+  .ap:nth-child(5){width:16px;height:9px;left:69%;top:26%;transform:rotate(-35deg);animation-duration:24s;animation-delay:-14s}
+  @keyframes drift{
+    0%{transform:translate3d(0,0,0) rotate(0deg)}
+    50%{transform:translate3d(14px,-22px,0) rotate(22deg)}
+    100%{transform:translate3d(0,0,0) rotate(0deg)}
+  }
+
+  canvas#gl{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:1;cursor:grab;touch-action:none}
+  canvas#gl:active{cursor:grabbing}
+
+  /* Pedestal stage directly under the 3D bouquet */
+  .pedestal{
+    position:fixed;left:50%;top:72%;transform:translate(-50%,-50%);
+    width:clamp(220px,30vw,410px);height:48px;pointer-events:none;z-index:2;
+    transition:opacity 0.25s ease;
+  }
+  .pedestal::before{
+    content:"";position:absolute;inset:-24px -40px -28px;border-radius:50%;
+    background:radial-gradient(ellipse at center,rgba(218,108,168,0.28) 0%,rgba(130,45,105,0.14) 44%,transparent 72%);
+    filter:blur(10px);
+  }
+  .pedestal-disc{
+    position:absolute;inset:0;border-radius:50%;
+    background:
+      radial-gradient(ellipse at 50% 42%,rgba(128,74,114,0.44) 0%,rgba(42,20,40,0.72) 60%,rgba(22,10,22,0.92) 100%);
+    border:1px solid rgba(255,198,225,0.34);
+    box-shadow:
+      0 10px 30px rgba(0,0,0,0.72),
+      0 0 28px rgba(210,100,160,0.25),
+      inset 0 2px 12px rgba(255,215,235,0.28);
+  }
+  .pedestal-inner{
+    position:absolute;inset:8px 28px;border-radius:50%;
+    border:1px solid rgba(255,198,225,0.16);
+    background:radial-gradient(ellipse at 50% 50%,rgba(235,140,190,0.14),transparent 70%);
+  }
+
+  /* TOP NAV HEADER */
   .top-bar{
-    position:fixed;top:0;left:0;right:0;height:62px;z-index:8;
-    display:flex;align-items:center;justify-content:space-between;padding:0 22px;
-    pointer-events:none;
+    position:fixed;top:0;left:0;right:0;height:66px;z-index:10;
+    display:grid;grid-template-columns:1fr auto 1fr;align-items:center;
+    padding:0 24px;pointer-events:none;
   }
   .top-bar>*{pointer-events:auto}
-  .brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:#fff}
-  .brand-mark{
-    width:32px;height:32px;border-radius:10px;display:flex;align-items:center;justify-content:center;
-    background:linear-gradient(135deg,rgba(242,107,145,0.28),rgba(180,60,120,0.2));
-    border:1px solid rgba(255,175,205,0.35);
-  }
+  .brand{display:inline-flex;align-items:center;gap:11px;text-decoration:none;color:#fff;justify-self:start}
   .brand-text{display:flex;flex-direction:column;line-height:1.05}
-  .brand-text strong{font-family:Georgia,serif;font-size:17px;font-weight:500;letter-spacing:0.03em}
-  .brand-text span{font-size:9px;letter-spacing:0.24em;text-transform:uppercase;color:rgba(255,220,232,0.58)}
-  .top-pill{
-    display:flex;align-items:center;gap:4px;padding:4px;border-radius:999px;
-    background:rgba(18,11,18,0.72);backdrop-filter:blur(16px);
-    border:1px solid rgba(255,214,228,0.14);
+  .brand-text strong{font-size:21px;font-weight:600;letter-spacing:0.01em;color:#fff}
+  .brand-text span{font-size:9px;letter-spacing:0.32em;text-transform:uppercase;color:rgba(255,220,234,0.68);margin-top:2px}
+
+  .nav-pill{
+    display:inline-flex;align-items:center;gap:4px;padding:4px 5px;border-radius:999px;
+    background:rgba(20,12,20,0.72);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+    border:1px solid rgba(255,210,228,0.13);
+    box-shadow:0 8px 28px rgba(0,0,0,0.45),inset 0 1px 0 rgba(255,235,244,0.08);
   }
-  .top-pill button{
-    border:none;background:transparent;color:rgba(255,228,238,0.75);font-size:12px;font-weight:500;
-    padding:7px 14px;border-radius:999px;cursor:pointer;transition:all 0.16s ease;
+  .nav-pill button{
+    display:inline-flex;align-items:center;gap:7px;border:none;background:transparent;
+    color:rgba(255,232,240,0.78);font-size:12.5px;font-weight:500;
+    padding:8px 16px;border-radius:999px;cursor:pointer;transition:all 0.16s ease;white-space:nowrap;
   }
-  .top-pill button.active{
-    background:linear-gradient(135deg,#d95a87,#b44075);color:#fff;
-    box-shadow:0 4px 14px rgba(217,90,135,0.38);
+  .nav-pill button:hover{color:#fff;background:rgba(255,255,255,0.06)}
+  .nav-pill button.active{
+    background:linear-gradient(135deg,#e06798 0%,#9e3a6e 100%);
+    color:#fff;box-shadow:0 4px 16px rgba(224,103,152,0.38),inset 0 1px 0 rgba(255,255,255,0.28);
   }
-  .gift-mode .top-pill,.ui-hidden .top-bar .top-pill{display:none}
-  .pedestal{
-    position:fixed;left:50%;bottom:122px;transform:translateX(-50%);width:min(360px,54vw);height:38px;
-    pointer-events:none;z-index:1;border-radius:50%;
-    background:radial-gradient(ellipse at center,rgba(220,120,175,0.28) 0%,rgba(140,60,115,0.12) 48%,transparent 76%);
-    box-shadow:0 0 60px rgba(220,110,165,0.18);
+  .nav-pill svg{width:15px;height:15px;flex:none}
+
+  .top-actions{display:inline-flex;align-items:center;gap:8px;justify-self:end}
+  .icon-btn{
+    position:relative;width:36px;height:36px;border-radius:50%;
+    border:1px solid transparent;background:transparent;color:rgba(255,236,244,0.82);
+    display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:all 0.15s ease;
   }
+  .icon-btn:hover{background:rgba(255,255,255,0.08);border-color:rgba(255,212,228,0.16);color:#fff}
+  .icon-btn.bordered{border-color:rgba(255,212,228,0.22);background:rgba(255,255,255,0.04)}
+  .icon-btn .badge{
+    position:absolute;top:1px;right:0;min-width:16px;height:16px;padding:0 4px;border-radius:999px;
+    background:linear-gradient(135deg,#f06b9a,#c43d70);color:#fff;font-size:9.5px;font-weight:700;
+    display:inline-flex;align-items:center;justify-content:center;line-height:1;
+    box-shadow:0 2px 6px rgba(0,0,0,0.45);
+  }
+
+  /* SIDE PANELS */
   .panel{
-    position:fixed;top:72px;bottom:20px;width:304px;z-index:5;
-    background:var(--panel);backdrop-filter:blur(22px) saturate(135%);-webkit-backdrop-filter:blur(22px) saturate(135%);
-    border:1px solid var(--border);border-radius:22px;box-shadow:var(--shadow);
-    padding:16px 14px;overflow-y:auto;display:flex;flex-direction:column;gap:11px;
+    position:fixed;top:76px;bottom:24px;z-index:6;
+    backdrop-filter:blur(24px) saturate(140%);-webkit-backdrop-filter:blur(24px) saturate(140%);
+    border:1px solid var(--border);border-radius:20px;
+    box-shadow:0 20px 54px rgba(0,0,0,0.58),inset 0 1px 0 rgba(255,236,244,0.12);
     transition:transform 0.3s cubic-bezier(.22,.61,.36,1),opacity 0.24s ease;
-    scrollbar-width:thin;scrollbar-color:rgba(255,190,210,0.26) transparent;
   }
-  .panel::-webkit-scrollbar{width:5px}
-  .panel::-webkit-scrollbar-thumb{background:rgba(255,195,215,0.22);border-radius:999px}
-  .panel.left{left:18px}
-  .panel.right{right:18px;width:292px}
-  .ui-hidden .panel.left{transform:translateX(-340px);opacity:0;pointer-events:none}
-  .ui-hidden .panel.right{transform:translateX(330px);opacity:0;pointer-events:none}
-  .flower-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
-
-  .panel-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:6px;border-bottom:1px solid rgba(255,220,232,0.09)}
-  .panel h2{margin:0;font-size:11px;letter-spacing:0.2em;text-transform:uppercase;color:rgba(255,230,238,0.92);font-weight:600}
-  .cart-badge{
-    font-size:10.5px;font-weight:600;padding:3px 9px;border-radius:999px;
-    background:linear-gradient(135deg,rgba(242,107,145,0.28),rgba(240,152,72,0.22));
-    border:1px solid rgba(255,175,200,0.38);color:#ffe8ef;
+  .panel.left{
+    left:22px;width:324px;background:var(--panel-l);
+    padding:18px 16px 14px;display:flex;flex-direction:column;gap:11px;
   }
+  .panel.right{
+    right:22px;width:336px;background:var(--panel-r);
+    padding:14px 16px 14px;display:flex;flex-direction:column;gap:12px;
+  }
+  .ui-hidden .panel.left{transform:translateX(-370px);opacity:0;pointer-events:none}
+  .ui-hidden .panel.right{transform:translateX(380px);opacity:0;pointer-events:none}
+  .ui-hidden .top-bar .nav-pill{opacity:0;pointer-events:none}
+  .ui-hidden .stage-tools{opacity:0.45}
+  .gift-mode .nav-pill,.gift-mode .top-actions,.gift-mode .wrap-strip{display:none!important}
+  .gift-mode .panel{display:none!important}
+  .gift-mode #btnSparkleMix,.gift-mode #btnFullscreen,.gift-mode .chev-btn{display:none!important}
 
+  .panel-title h2{margin:0;font-size:19px;font-weight:600;color:#fff;letter-spacing:-0.01em}
+  .panel-title p{margin:3px 0 0;font-size:12px;color:var(--muted)}
+
+  .search-wrap{position:relative}
+  .search-wrap svg{
+    position:absolute;left:12px;top:50%;transform:translateY(-50%);width:15px;height:15px;
+    color:rgba(255,220,235,0.55);pointer-events:none;
+  }
   .search-input{
-    width:100%;border-radius:11px;border:1px solid rgba(255,220,232,0.16);
-    background:rgba(0,0,0,0.42);color:#fff;padding:8px 11px;font-size:12.5px;outline:none;
+    width:100%;height:38px;border-radius:11px;border:1px solid rgba(255,212,228,0.16);
+    background:rgba(12,7,13,0.52);color:#fff;padding:0 12px 0 36px;font-size:12.5px;outline:none;
     transition:border-color 0.16s ease,box-shadow 0.16s ease;
   }
-  .search-input:focus{border-color:rgba(255,165,195,0.72);box-shadow:0 0 0 3px rgba(242,107,145,0.15)}
+  .search-input::placeholder{color:rgba(255,220,235,0.42)}
+  .search-input:focus{border-color:rgba(244,126,166,0.7);box-shadow:0 0 0 3px rgba(234,107,152,0.14)}
 
-  .flower-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  /* Category filter pills */
+  .cat-row{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:1px}
+  .cat-row::-webkit-scrollbar{display:none}
+  .cat-pill{
+    flex:none;border:1px solid rgba(255,212,228,0.14);background:rgba(255,255,255,0.035);
+    color:rgba(255,228,238,0.82);font-size:11.5px;font-weight:500;padding:5px 12px;
+    border-radius:999px;cursor:pointer;transition:all 0.14s ease;white-space:nowrap;
+  }
+  .cat-pill:hover{background:rgba(255,255,255,0.08);color:#fff}
+  .cat-pill.active{
+    background:linear-gradient(135deg,#f18cb1,#d6588a);border-color:transparent;color:#fff;font-weight:600;
+    box-shadow:0 3px 12px rgba(234,107,152,0.34);
+  }
+  .cat-more-wrap{display:none;flex-wrap:wrap;gap:6px}
+  .cat-more-wrap.open{display:flex}
+
+  /* 3-Column Flower Card Grid */
+  .flower-scroll{flex:1;overflow-y:auto;margin:0 -4px;padding:2px 4px;scrollbar-width:thin;scrollbar-color:rgba(255,190,210,0.22) transparent}
+  .flower-scroll::-webkit-scrollbar{width:4px}
+  .flower-scroll::-webkit-scrollbar-thumb{background:rgba(255,190,210,0.22);border-radius:999px}
+  .flower-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
   .f-card{
-    background:rgba(255,255,255,0.032);border:1px solid rgba(255,220,232,0.08);
-    border-radius:14px;padding:10px 7px;display:flex;flex-direction:column;align-items:center;gap:6px;
-    transition:transform 0.16s ease,border-color 0.16s ease,background 0.16s ease,box-shadow 0.16s ease;
+    background:rgba(18,11,19,0.56);border:1px solid rgba(255,212,228,0.09);
+    border-radius:14px;padding:9px 5px 8px;display:flex;flex-direction:column;align-items:center;gap:5px;
+    transition:all 0.16s ease;position:relative;
   }
-  .f-card:hover{transform:translateY(-1px);background:rgba(255,255,255,0.06);border-color:rgba(255,200,220,0.22)}
+  .f-card:hover{border-color:rgba(255,190,215,0.28);background:rgba(255,255,255,0.055)}
   .f-card.active{
-    background:linear-gradient(160deg,rgba(242,107,145,0.16),rgba(240,152,72,0.08));
-    border-color:rgba(255,165,195,0.52);
-    box-shadow:0 6px 20px rgba(242,107,145,0.14);
+    background:linear-gradient(180deg,rgba(78,34,58,0.52) 0%,rgba(28,14,24,0.72) 100%);
+    border-color:rgba(246,144,180,0.82);
+    box-shadow:0 0 18px rgba(234,107,152,0.24),inset 0 0 16px rgba(234,107,152,0.08);
   }
-  .f-preview{
-    width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;
-    background:radial-gradient(circle at 32% 28%,rgba(255,255,255,0.14),rgba(0,0,0,0.48));
-    border:1px solid rgba(255,255,255,0.12);overflow:hidden;box-shadow:inset 0 1px 4px rgba(0,0,0,0.45);
+  .f-preview{width:48px;height:48px;display:flex;align-items:center;justify-content:center}
+  .f-preview svg{width:44px;height:44px;display:block;filter:drop-shadow(0 4px 8px rgba(0,0,0,0.45))}
+  .f-name{
+    font-size:10.5px;font-weight:500;text-align:center;color:#f7edf0;line-height:1.15;
+    min-height:13px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
   }
-  .f-preview svg{width:35px;height:35px;display:block;filter:drop-shadow(0 2px 4px rgba(0,0,0,0.45))}
-  .f-name{font-size:11px;font-weight:500;text-align:center;color:#f8ecf0;line-height:1.15;letter-spacing:0.01em}
-  .qty{display:flex;align-items:center;gap:7px;background:rgba(0,0,0,0.28);padding:2px 4px;border-radius:999px;border:1px solid rgba(255,220,232,0.09)}
+  .qty{
+    display:flex;align-items:center;justify-content:space-between;width:100%;max-width:74px;
+    background:rgba(255,255,255,0.05);border:1px solid rgba(255,215,230,0.10);
+    border-radius:999px;padding:2px 4px;margin-top:2px;
+  }
   .qty button{
-    width:21px;height:21px;border-radius:50%;border:none;
-    background:rgba(255,255,255,0.09);color:#fff;font-size:13px;line-height:1;
-    cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;
-    transition:background 0.14s ease,transform 0.1s ease;
+    width:18px;height:18px;border-radius:50%;border:none;background:transparent;
+    color:rgba(255,232,240,0.88);font-size:14px;line-height:1;cursor:pointer;
+    display:inline-flex;align-items:center;justify-content:center;padding:0;transition:background 0.12s ease;
   }
-  .qty button:hover{background:rgba(242,107,145,0.48)}
-  .qty button:active{transform:scale(0.9)}
-  .qty span{min-width:14px;text-align:center;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums}
+  .qty button:hover{background:rgba(234,107,152,0.42);color:#fff}
+  .qty span{font-size:11px;font-weight:600;color:#fff;font-variant-numeric:tabular-nums;min-width:12px;text-align:center}
 
-  .group{display:flex;flex-direction:column;gap:7px;padding-bottom:10px;border-bottom:1px solid rgba(255,220,232,0.09)}
-  .group:last-of-type{border-bottom:none;padding-bottom:2px}
-  .label{font-size:10px;letter-spacing:0.16em;text-transform:uppercase;color:var(--muted);font-weight:600}
-  .swatches{display:flex;flex-wrap:wrap;gap:7px}
+  /* RIGHT PANEL TABS */
+  .r-tabs{
+    display:grid;grid-template-columns:1.18fr 0.95fr 0.87fr;gap:4px;
+    padding-bottom:10px;border-bottom:1px solid rgba(255,212,228,0.09);
+  }
+  .r-tab{
+    display:inline-flex;align-items:center;justify-content:center;gap:6px;
+    border:none;background:transparent;color:rgba(255,228,238,0.7);font-size:11.5px;font-weight:500;
+    padding:8px 8px;border-radius:11px;cursor:pointer;transition:all 0.15s ease;white-space:nowrap;
+  }
+  .r-tab:hover{color:#fff;background:rgba(255,255,255,0.05)}
+  .r-tab.active{
+    background:linear-gradient(135deg,#e46e9b,#b94579);color:#fff;font-weight:600;
+    box-shadow:0 4px 14px rgba(228,110,155,0.34),inset 0 1px 0 rgba(255,255,255,0.28);
+  }
+  .r-tab svg{width:14px;height:14px;flex:none}
+
+  .r-body{flex:1;overflow-y:auto;display:flex;flex-direction:column;gap:14px;padding-right:2px;scrollbar-width:thin;scrollbar-color:rgba(255,190,210,0.22) transparent}
+  .r-body::-webkit-scrollbar{width:4px}
+  .r-body::-webkit-scrollbar-thumb{background:rgba(255,190,210,0.22);border-radius:999px}
+  .r-pane{display:none;flex-direction:column;gap:14px}
+  .r-pane.active{display:flex}
+
+  .sec-label{font-size:11.5px;font-weight:500;color:rgba(255,232,240,0.88);margin-bottom:8px;display:flex;align-items:center;justify-content:space-between}
+  .sec-label span.sub{font-size:10px;color:var(--muted);letter-spacing:0.06em;text-transform:uppercase}
+
+  /* Wrapping style & Ribbon mini cards */
+  .mini-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
+  .mini-card{
+    position:relative;aspect-ratio:1/1;border-radius:12px;padding:4px;
+    border:1px solid rgba(255,212,228,0.12);background:rgba(255,255,255,0.035);
+    cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all 0.15s ease;
+  }
+  .mini-card:hover{border-color:rgba(255,190,215,0.34);background:rgba(255,255,255,0.07)}
+  .mini-card.active{
+    border-color:rgba(246,144,180,0.88);background:rgba(234,107,152,0.14);
+    box-shadow:0 0 14px rgba(234,107,152,0.26);
+  }
+  .mini-card svg{width:100%;height:100%;display:block}
+  .mini-card .chk{
+    position:absolute;top:-4px;right:-4px;width:15px;height:15px;border-radius:50%;
+    background:#f286ad;color:#fff;display:none;align-items:center;justify-content:center;
+    box-shadow:0 2px 6px rgba(0,0,0,0.5);
+  }
+  .mini-card.active .chk{display:flex}
+
+  /* Wrap Color swatches + rainbow picker */
+  .swatch-row{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
   .swatch{
-    width:23px;height:23px;border-radius:50%;border:2px solid rgba(255,255,255,0.2);
-    cursor:pointer;transition:transform 0.14s ease,border-color 0.14s ease,box-shadow 0.14s ease;padding:0;
+    width:27px;height:27px;border-radius:50%;border:2px solid rgba(255,255,255,0.16);
+    cursor:pointer;padding:0;transition:transform 0.14s ease,box-shadow 0.14s ease;
     box-shadow:inset 0 -2px 4px rgba(0,0,0,0.25);
   }
-  .swatch:hover{transform:scale(1.14)}
-  .swatch.active{border-color:#fff;box-shadow:0 0 0 2.5px rgba(242,107,145,0.72),0 4px 10px rgba(0,0,0,0.4);transform:scale(1.08)}
+  .swatch:hover{transform:scale(1.12)}
+  .swatch.active{
+    border-color:#1c111b;
+    box-shadow:0 0 0 2px #fff,0 0 10px rgba(244,126,166,0.5);
+    transform:scale(1.06);
+  }
+  .color-wheel{
+    position:relative;width:27px;height:27px;border-radius:50%;cursor:pointer;overflow:hidden;
+    background:conic-gradient(#ff4d4d,#ffdd44,#44dd77,#44ccff,#6655ff,#ff44cc,#ff4d4d);
+    border:2px solid rgba(255,255,255,0.45);display:inline-flex;align-items:center;justify-content:center;
+  }
+  .color-wheel input{position:absolute;inset:-8px;width:44px;height:44px;opacity:0;cursor:pointer}
 
-  .arr-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .rib-extra{
+    display:inline-flex;align-items:center;justify-content:center;border:1px solid rgba(255,212,228,0.2);
+    border-radius:12px;aspect-ratio:1/1;background:rgba(255,255,255,0.035);position:relative;cursor:pointer;
+    transition:border-color 0.14s ease,background 0.14s ease;
+  }
+  .rib-extra:hover{border-color:rgba(255,190,215,0.45);background:rgba(255,255,255,0.07)}
+  .rib-dot{width:22px;height:22px;border-radius:50%;border:2px solid #fff;box-shadow:0 0 8px rgba(0,0,0,0.45)}
+  .rib-extra input{position:absolute;inset:0;opacity:0;cursor:pointer}
+
+  textarea.msg-input,input.field{
+    width:100%;border-radius:12px;border:1px solid rgba(255,212,228,0.16);
+    background:rgba(10,6,11,0.55);color:#fff;padding:10px 12px;font-size:12.5px;outline:none;
+    transition:border-color 0.15s ease,box-shadow 0.15s ease;
+  }
+  textarea.msg-input{min-height:74px;resize:none;font-family:Georgia,serif;font-style:italic;font-size:14px;padding-bottom:22px}
+  textarea.msg-input:focus,input.field:focus{border-color:rgba(244,126,166,0.72);box-shadow:0 0 0 3px rgba(234,107,152,0.14)}
+  .ta-wrap{position:relative}
+  .char-count{position:absolute;right:10px;bottom:7px;font-size:10px;color:rgba(255,220,235,0.45);pointer-events:none;font-variant-numeric:tabular-nums}
+  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+
+  .pill-row{display:flex;flex-wrap:wrap;gap:6px}
+  .opt-pill{
+    padding:6px 10px;border-radius:999px;border:1px solid rgba(255,212,228,0.15);
+    background:rgba(255,255,255,0.035);color:#f3e6eb;font-size:11px;cursor:pointer;transition:all 0.14s ease;
+  }
+  .opt-pill:hover{background:rgba(255,255,255,0.09)}
+  .opt-pill.active{background:rgba(234,107,152,0.3);border-color:rgba(246,144,180,0.75);color:#fff;font-weight:600}
+
+  .arr-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
   .arr-btn{
-    padding:8px 6px;border-radius:10px;border:1px solid rgba(255,220,232,0.14);
-    background:rgba(255,255,255,0.04);color:#f4e6ea;font-size:11px;font-weight:500;cursor:pointer;
-    transition:all 0.15s ease;
+    padding:9px 8px;border-radius:11px;border:1px solid rgba(255,212,228,0.14);
+    background:rgba(255,255,255,0.04);color:#f4e6ea;font-size:11.5px;font-weight:500;cursor:pointer;transition:all 0.15s ease;
   }
-  .arr-btn:hover{background:rgba(255,255,255,0.09);border-color:rgba(255,205,222,0.3)}
-  .arr-btn.active{
-    background:linear-gradient(135deg,rgba(242,107,145,0.34),rgba(240,152,72,0.22));
-    border-color:rgba(255,180,205,0.72);color:#fff;font-weight:600;
-    box-shadow:0 4px 14px rgba(242,107,145,0.2);
-  }
+  .arr-btn:hover{background:rgba(255,255,255,0.09)}
+  .arr-btn.active{background:linear-gradient(135deg,rgba(234,107,152,0.38),rgba(176,66,118,0.32));border-color:rgba(246,144,180,0.78);color:#fff;font-weight:600}
 
-  input.field,textarea.msg-input{
-    width:100%;border-radius:11px;border:1px solid rgba(255,220,232,0.16);
-    background:rgba(0,0,0,0.42);color:#fff;padding:8px 10px;font-size:12.5px;outline:none;
-    transition:border-color 0.16s ease,box-shadow 0.16s ease;
+  .detail-list{display:flex;flex-direction:column;gap:5px;max-height:190px;overflow-y:auto}
+  .detail-item{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:6px 10px;border-radius:9px;background:rgba(255,255,255,0.035);font-size:12px;
   }
-  textarea.msg-input{min-height:60px;resize:vertical;font-family:Georgia,serif;font-style:italic;font-size:13.5px}
-  input.field:focus,textarea.msg-input:focus{border-color:rgba(255,165,195,0.72);box-shadow:0 0 0 3px rgba(242,107,145,0.15)}
-  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:6px}
-
   .btn-row{display:flex;gap:7px}
   .small-btn{
-    flex:1;padding:8px 10px;border-radius:11px;border:1px solid rgba(255,220,232,0.2);
-    background:rgba(255,255,255,0.055);color:#fff;font-size:11px;font-weight:500;letter-spacing:0.09em;
-    cursor:pointer;text-transform:uppercase;transition:all 0.15s ease;
+    flex:1;padding:8px 10px;border-radius:10px;border:1px solid rgba(255,212,228,0.2);
+    background:rgba(255,255,255,0.055);color:#fff;font-size:11px;font-weight:500;letter-spacing:0.06em;
+    cursor:pointer;text-transform:uppercase;transition:all 0.14s ease;
   }
-  .small-btn:hover{background:rgba(242,107,145,0.24);border-color:rgba(255,180,205,0.45)}
-  .gift-btn{
-    width:100%;padding:12px 14px;border-radius:13px;border:1px solid rgba(255,230,220,0.25);
-    background:linear-gradient(135deg,#e84a78 0%,#f27858 55%,#f09848 100%);
-    color:#fff;font-size:12px;font-weight:600;letter-spacing:0.1em;text-transform:uppercase;
-    cursor:pointer;box-shadow:0 8px 24px rgba(232,74,120,0.42),inset 0 1px 0 rgba(255,255,255,0.3);
-    display:flex;align-items:center;justify-content:center;gap:8px;transition:transform 0.15s ease,filter 0.15s ease;
-  }
-  .gift-btn:hover{filter:brightness(1.08);transform:translateY(-1px)}
-  .gift-btn:active{transform:translateY(0)}
+  .small-btn:hover{background:rgba(234,107,152,0.24);border-color:rgba(246,144,180,0.45)}
 
-  .msg{
-    position:fixed;left:0;right:0;bottom:58px;text-align:center;pointer-events:none;
-    color:rgba(255,244,246,0.96);z-index:4;padding:0 24px;
-    font-family:Georgia,"Times New Roman",serif;
-    text-shadow:0 2px 28px rgba(255,130,170,0.48),0 0 12px rgba(0,0,0,0.9);
+  /* Right Panel Sticky Footer */
+  .r-footer{
+    display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding-top:12px;border-top:1px solid rgba(255,212,228,0.10);
   }
-  .msg-wrap{position:relative;display:inline-flex;flex-direction:column;align-items:center;min-width:220px}
+  .r-total{display:flex;flex-direction:column;line-height:1.15}
+  .r-total span{font-size:11px;color:var(--muted)}
+  .r-total strong{font-size:19px;font-weight:600;color:#fff;font-variant-numeric:tabular-nums}
+  .cta-btn{
+    flex:1;max-width:190px;height:44px;border-radius:13px;border:none;
+    background:linear-gradient(135deg,#f07ca7 0%,#d25285 100%);
+    color:#fff;font-size:13px;font-weight:600;cursor:pointer;
+    display:inline-flex;align-items:center;justify-content:center;gap:8px;
+    box-shadow:0 8px 24px rgba(210,82,133,0.42),inset 0 1px 0 rgba(255,255,255,0.34);
+    transition:transform 0.14s ease,filter 0.14s ease;
+  }
+  .cta-btn:hover{filter:brightness(1.08);transform:translateY(-1px)}
+  .cta-btn:active{transform:translateY(0)}
+  .cta-btn:disabled{opacity:0.6;cursor:wait}
+
+  /* CENTER VERTICAL FLOATING TOOL STRIP */
+  .stage-tools{
+    position:fixed;top:98px;right:374px;z-index:6;
+    display:flex;flex-direction:column;gap:8px;
+    padding:7px;border-radius:16px;
+    background:rgba(20,12,20,0.68);backdrop-filter:blur(16px);
+    border:1px solid rgba(255,212,228,0.14);
+    box-shadow:0 10px 28px rgba(0,0,0,0.48);
+    transition:right 0.3s ease,opacity 0.24s ease;
+  }
+  .ui-hidden .stage-tools{right:20px}
+  .stage-tools button{
+    width:34px;height:34px;border-radius:10px;border:1px solid transparent;
+    background:transparent;color:rgba(255,236,244,0.85);cursor:pointer;
+    display:flex;align-items:center;justify-content:center;transition:all 0.15s ease;
+  }
+  .stage-tools button:hover{background:rgba(234,107,152,0.22);border-color:rgba(246,144,180,0.38);color:#fff}
+  .stage-tools button.active{background:rgba(234,107,152,0.30);color:#fff}
+  .stage-tools svg{width:17px;height:17px}
+
+  /* CENTER MESSAGE + CHEVRONS */
+  .msg-stage{
+    position:fixed;left:50%;bottom:88px;transform:translateX(-50%);z-index:5;
+    display:flex;align-items:center;gap:clamp(14px,3.2vw,42px);
+    pointer-events:none;max-width:min(560px,90vw);
+  }
+  .chev-btn{
+    width:32px;height:32px;border-radius:50%;pointer-events:auto;flex:none;
+    border:1px solid rgba(255,212,228,0.22);background:rgba(20,12,20,0.62);
+    backdrop-filter:blur(10px);color:rgba(255,236,244,0.86);
+    display:inline-flex;align-items:center;justify-content:center;cursor:pointer;transition:all 0.15s ease;
+  }
+  .chev-btn:hover{background:rgba(234,107,152,0.28);border-color:rgba(246,144,180,0.55);color:#fff}
+  .msg{position:relative;text-align:center;min-width:190px;pointer-events:none}
   .msg-content{transition:opacity 0.55s ease,transform 0.55s ease,filter 0.55s ease}
-  .msg.sealed .msg-content{opacity:0;filter:blur(10px);transform:scale(0.94);pointer-events:none}
+  .msg.sealed .msg-content{opacity:0;filter:blur(10px);transform:scale(0.95)}
+  .msg h1{
+    margin:0;font-family:"Snell Roundhand","Apple Chancery","Brush Script MT",Georgia,serif;
+    font-size:clamp(1.65rem,3vw,2.35rem);font-weight:400;line-height:1.12;color:#fff5f8;
+    text-shadow:0 2px 24px rgba(240,120,170,0.55),0 0 10px rgba(0,0,0,0.85);
+    white-space:nowrap;
+  }
+  .msg-divider{
+    display:flex;align-items:center;justify-content:center;gap:8px;margin:4px auto 3px;width:160px;
+    color:rgba(244,132,172,0.88);
+  }
+  .msg-divider i{flex:1;height:1px;background:linear-gradient(90deg,transparent,rgba(255,195,220,0.5),transparent)}
+  .msg .meta{font-size:10px;letter-spacing:0.26em;text-transform:uppercase;color:rgba(255,224,235,0.72)}
+
   .msg-seal{
-    position:absolute;inset:-8px -18px;display:flex;align-items:center;justify-content:center;gap:10px;
-    border-radius:999px;pointer-events:auto;cursor:pointer;
-    background:linear-gradient(135deg,rgba(32,16,26,0.92),rgba(18,10,16,0.95));
-    border:1px solid rgba(255,190,210,0.42);
-    box-shadow:0 10px 30px rgba(0,0,0,0.65),0 0 24px rgba(242,107,145,0.22),inset 0 1px 0 rgba(255,235,240,0.2);
-    backdrop-filter:blur(12px);color:#ffeaf0;font-family:system-ui,-apple-system,sans-serif;
-    font-size:12px;letter-spacing:0.14em;text-transform:uppercase;
-    transition:opacity 0.4s ease,transform 0.4s ease,box-shadow 0.2s ease;
+    position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);
+    display:inline-flex;align-items:center;gap:9px;padding:8px 18px;border-radius:999px;
+    pointer-events:auto;cursor:pointer;white-space:nowrap;
+    background:linear-gradient(135deg,rgba(36,16,30,0.94),rgba(18,10,18,0.96));
+    border:1px solid rgba(255,186,214,0.44);
+    box-shadow:0 8px 26px rgba(0,0,0,0.65),0 0 22px rgba(234,107,152,0.28);
+    color:#ffebf1;font-size:11px;letter-spacing:0.15em;text-transform:uppercase;
+    transition:opacity 0.35s ease,transform 0.35s ease;
   }
-  .msg-seal:hover{transform:scale(1.04);box-shadow:0 12px 34px rgba(0,0,0,0.7),0 0 32px rgba(242,107,145,0.42)}
-  .msg:not(.sealed) .msg-seal{opacity:0;transform:scale(1.08);pointer-events:none}
+  .msg-seal:hover{transform:translate(-50%,-50%) scale(1.04)}
+  .msg:not(.sealed) .msg-seal{opacity:0;transform:translate(-50%,-50%) scale(1.08);pointer-events:none}
   .seal-wax{
-    width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;
-    background:radial-gradient(circle at 35% 30%,#ff6b8f,#b5173e);
-    box-shadow:0 2px 8px rgba(181,23,62,0.6),inset 0 1px 2px rgba(255,210,220,0.5);
-    flex:none;
+    width:24px;height:24px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
+    background:radial-gradient(circle at 35% 30%,#ff789e,#b5173e);
+    box-shadow:0 2px 8px rgba(181,23,62,0.6);
   }
-  .msg h1{margin:0;font-size:clamp(1.5rem,3.6vw,2.65rem);font-weight:400;line-height:1.15;letter-spacing:0.04em}
-  .msg .meta{margin:6px 0 0;font-size:11px;letter-spacing:0.22em;text-transform:uppercase;color:rgba(255,222,232,0.8);font-family:system-ui,-apple-system,sans-serif}
 
-  /* Message Reveal Animations */
-  .rev-fade{animation:revFade 1.15s cubic-bezier(.22,.61,.36,1) both}
-  .rev-blur{animation:revBlur 1.3s ease both}
-  .rev-spread{animation:revSpread 1.35s cubic-bezier(.22,.61,.36,1) both}
+  /* Reveal Animations */
+  .rev-fade{animation:revFade 1.1s cubic-bezier(.22,.61,.36,1) both}
+  .rev-blur{animation:revBlur 1.25s ease both}
+  .rev-spread{animation:revSpread 1.3s cubic-bezier(.22,.61,.36,1) both}
   .rev-glow{animation:revGlow 2.4s ease-in-out infinite}
-  @keyframes revFade{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
-  @keyframes revBlur{from{opacity:0;filter:blur(14px);transform:scale(0.96)}to{opacity:1;filter:blur(0);transform:scale(1)}}
-  @keyframes revSpread{from{opacity:0;letter-spacing:0.32em}to{opacity:1;letter-spacing:0.04em}}
-  @keyframes revGlow{0%,100%{opacity:0.86;text-shadow:0 2px 22px rgba(255,130,170,0.38)}50%{opacity:1;text-shadow:0 0 38px currentColor,0 2px 28px rgba(255,130,170,0.75)}}
+  @keyframes revFade{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes revBlur{from{opacity:0;filter:blur(12px);transform:scale(0.96)}to{opacity:1;filter:blur(0);transform:scale(1)}}
+  @keyframes revSpread{from{opacity:0;letter-spacing:0.22em}to{opacity:1;letter-spacing:0.02em}}
+  @keyframes revGlow{0%,100%{opacity:0.88}50%{opacity:1;text-shadow:0 0 34px currentColor,0 2px 24px rgba(240,120,170,0.8)}}
 
-  .opt-row{display:flex;flex-wrap:wrap;gap:5px}
-  .opt-pill{
-    padding:5px 8px;border-radius:999px;border:1px solid rgba(255,220,232,0.16);
-    background:rgba(255,255,255,0.04);color:#f3e5ea;font-size:10.5px;cursor:pointer;
-    transition:all 0.14s ease;
+  /* BOTTOM CENTER WRAP THUMBNAIL STRIP */
+  .wrap-strip{
+    position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:5;
+    display:flex;align-items:center;gap:10px;
   }
-  .opt-pill:hover{background:rgba(255,255,255,0.1)}
-  .opt-pill.active{background:rgba(242,107,145,0.28);border-color:rgba(255,180,205,0.7);color:#fff;font-weight:600}
+  .wrap-strip .mini-card{width:54px;height:54px;border-radius:14px;background:rgba(20,12,20,0.72);backdrop-filter:blur(12px)}
 
-  .bottom-bar{
-    position:fixed;right:16px;bottom:max(12px,env(safe-area-inset-bottom));z-index:6;display:flex;gap:6px;align-items:center;
-    padding:4px;border-radius:999px;background:rgba(15,10,14,0.58);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
-    border:1px solid rgba(255,220,232,0.2);box-shadow:0 8px 28px rgba(0,0,0,0.45);
+  /* Gift mode floating button */
+  .gift-own-btn{
+    position:fixed;top:16px;right:18px;z-index:12;display:none;
+    padding:9px 16px;border-radius:999px;border:1px solid rgba(255,212,228,0.34);
+    background:rgba(22,12,22,0.78);backdrop-filter:blur(12px);
+    color:#fff;font-size:12px;font-weight:500;text-decoration:none;
+    align-items:center;gap:7px;transition:background 0.15s ease;
   }
-  .bottom-bar button{
-    height:32px;min-width:32px;border-radius:999px;padding:0 10px;
-    border:1px solid rgba(255,220,230,0.16);background:rgba(255,255,255,0.05);
-    color:#fff;font-size:14px;cursor:pointer;transition:background 0.15s ease,transform 0.12s ease;
-  }
-  .bottom-bar button:hover{background:rgba(242,107,145,0.28)}
-  .bottom-bar button:active{transform:scale(0.94)}
-  .bottom-bar button.txt{font-size:10.5px;letter-spacing:0.09em;text-transform:uppercase}
-  .zoom-readout{font-size:10.5px;color:rgba(255,224,234,0.75);min-width:38px;text-align:center;font-variant-numeric:tabular-nums;user-select:none}
+  .gift-own-btn:hover{background:rgba(234,107,152,0.32)}
+  .gift-mode .gift-own-btn{display:inline-flex}
+  .gift-mode .msg-stage{bottom:38px}
+  .gift-mode .pedestal{top:74%}
 
-  .hint{
-    position:fixed;left:16px;bottom:18px;z-index:2;pointer-events:none;
-    color:rgba(255,225,235,0.42);font-size:11px;letter-spacing:0.09em;
-  }
-
-  .mobile-tabs{
-    display:none;position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:7;
-    gap:6px;background:rgba(16,11,16,0.78);backdrop-filter:blur(12px);
-    padding:4px;border-radius:999px;border:1px solid var(--border);
-  }
-  .mobile-tabs button{
-    border:none;background:transparent;color:#f5e6eb;font-size:11.5px;font-weight:500;
-    padding:6px 12px;border-radius:999px;cursor:pointer;
-  }
-  .mobile-tabs button.active{background:rgba(242,107,145,0.34);color:#fff}
-
+  /* MODALS (Share / Collections / Occasions) */
   .modal-bg{
-    position:fixed;inset:0;z-index:12;background:rgba(0,0,0,0.75);backdrop-filter:blur(6px);
+    position:fixed;inset:0;z-index:20;background:rgba(5,2,6,0.76);backdrop-filter:blur(8px);
     display:none;align-items:center;justify-content:center;padding:16px;
   }
   .modal-bg.open{display:flex}
   .modal{
-    width:100%;max-width:440px;background:#181016;border:1px solid rgba(255,215,228,0.28);
-    border-radius:18px;padding:20px;display:flex;flex-direction:column;gap:12px;
+    width:100%;max-width:460px;background:linear-gradient(170deg,#241522 0%,#120a12 100%);
+    border:1px solid rgba(255,205,225,0.24);border-radius:20px;padding:22px;
+    display:flex;flex-direction:column;gap:14px;box-shadow:0 24px 64px rgba(0,0,0,0.75);
   }
-  .modal h3{margin:0;font-family:Georgia,serif;font-style:italic;font-size:1.3rem;font-weight:400}
-  .modal p{margin:0;font-size:13px;color:rgba(255,225,235,0.75);line-height:1.45}
-  .link-box{display:flex;gap:6px}
+  .modal-head{display:flex;align-items:center;justify-content:space-between}
+  .modal h3{margin:0;font-family:Georgia,serif;font-style:italic;font-size:1.4rem;font-weight:400;color:#fff}
+  .modal p{margin:0;font-size:13px;color:rgba(255,225,235,0.72);line-height:1.45}
+  .link-box{display:flex;gap:8px}
   .link-box input{flex:1}
-  .social-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:2px}
+  .social-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
   .soc-btn{
     display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;
-    padding:9px 4px;border-radius:12px;border:1px solid rgba(255,220,232,0.16);
-    background:rgba(255,255,255,0.04);color:#f9eef1;font-size:10.5px;letter-spacing:0.03em;
-    text-decoration:none;cursor:pointer;transition:transform 0.14s ease,background 0.14s ease,border-color 0.14s ease;
+    padding:10px 4px;border-radius:12px;border:1px solid rgba(255,220,232,0.14);
+    background:rgba(255,255,255,0.04);color:#f9eef1;font-size:10.5px;text-decoration:none;cursor:pointer;transition:all 0.14s ease;
   }
-  .soc-btn:hover{background:rgba(242,107,145,0.2);border-color:rgba(255,175,200,0.48);transform:translateY(-1px)}
+  .soc-btn:hover{background:rgba(234,107,152,0.22);border-color:rgba(255,175,200,0.48);transform:translateY(-1px)}
   .soc-btn svg{width:19px;height:19px;display:block}
-
-  .gift-own-btn{
-    position:fixed;top:14px;right:14px;z-index:8;display:none;
-    padding:8px 14px;border-radius:20px;border:1px solid rgba(255,215,228,0.35);
-    background:rgba(18,10,16,0.72);backdrop-filter:blur(8px);
-    color:#fff;font-size:12px;letter-spacing:0.06em;cursor:pointer;text-decoration:none;
+  .preset-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .preset-card{
+    padding:14px;border-radius:14px;border:1px solid rgba(255,212,228,0.16);
+    background:rgba(255,255,255,0.04);color:#fff;text-align:left;cursor:pointer;transition:all 0.15s ease;
   }
-  .gift-mode .gift-own-btn{display:inline-flex;align-items:center;gap:6px}
-  .gift-mode #toggleUI,.gift-mode .mobile-tabs{display:none!important}
+  .preset-card:hover{background:rgba(234,107,152,0.18);border-color:rgba(246,144,180,0.58);transform:translateY(-1px)}
+  .preset-card strong{display:block;font-size:13.5px;margin-bottom:3px}
+  .preset-card span{font-size:11.5px;color:var(--muted)}
 
+  /* Not Found Screen */
   .not-found{
-    position:fixed;inset:0;z-index:20;background:radial-gradient(circle at 50% 40%,#1d1018 0%,#060407 72%);
+    position:fixed;inset:0;z-index:30;background:radial-gradient(circle at 50% 40%,#241222 0%,#070408 74%);
     display:none;align-items:center;justify-content:center;padding:24px;text-align:center;
   }
   .not-found.open{display:flex}
   .not-found-card{
-    max-width:400px;width:100%;padding:28px 24px;border-radius:20px;
-    background:rgba(24,14,21,0.85);border:1px solid rgba(255,215,228,0.22);
-    box-shadow:0 16px 48px rgba(0,0,0,0.65);display:flex;flex-direction:column;gap:14px;align-items:center;
+    max-width:410px;width:100%;padding:30px 24px;border-radius:22px;
+    background:rgba(24,14,23,0.9);border:1px solid rgba(255,210,226,0.22);
+    box-shadow:0 20px 60px rgba(0,0,0,0.7);display:flex;flex-direction:column;gap:14px;align-items:center;
   }
-  .not-found-card h2{margin:0;font-family:Georgia,serif;font-style:italic;font-size:1.55rem;font-weight:400;color:#fff0f4}
+  .not-found-card h2{margin:0;font-family:Georgia,serif;font-style:italic;font-size:1.6rem;font-weight:400;color:#fff}
   .not-found-card p{margin:0;font-size:13.5px;color:rgba(255,224,234,0.72);line-height:1.5}
   .not-found-card a{
-    margin-top:4px;display:inline-flex;align-items:center;justify-content:center;
     padding:11px 22px;border-radius:999px;text-decoration:none;
-    background:linear-gradient(135deg,#e84a78,#f09848);color:#fff;
-    font-size:12.5px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;
+    background:linear-gradient(135deg,#f07ca7,#d25285);color:#fff;font-size:12.5px;font-weight:600;
   }
 
-  /* Tablet & Mobile Responsive */
-  @media(max-width:960px){
+  /* MOBILE & TABLET */
+  .mobile-tabs{
+    display:none;position:fixed;top:62px;left:50%;transform:translateX(-50%);z-index:11;
+    gap:4px;padding:4px;border-radius:999px;background:rgba(20,12,20,0.84);
+    backdrop-filter:blur(14px);border:1px solid var(--border);
+  }
+  .mobile-tabs button{
+    border:none;background:transparent;color:rgba(255,232,240,0.78);font-size:11.5px;font-weight:500;
+    padding:6px 13px;border-radius:999px;cursor:pointer;
+  }
+  .mobile-tabs button.active{background:linear-gradient(135deg,#e46e9b,#b54070);color:#fff}
+
+  @media(max-width:1120px){
+    .panel.left{width:276px;left:12px}
+    .panel.right{width:288px;right:12px}
+    .stage-tools{right:312px}
+    .nav-pill button{padding:7px 11px;font-size:11.5px}
+  }
+  @media(max-width:920px){
+    .top-bar{height:56px;padding:0 14px;grid-template-columns:1fr auto}
+    .nav-pill{display:none}
     .mobile-tabs{display:flex}
-    .panel{top:56px;bottom:62px;width:min(320px,calc(100vw - 24px));max-height:calc(100vh - 122px)}
-    .panel.left,.panel.right{left:50%;right:auto;transform:translateX(-50%) translateY(18px);opacity:0;pointer-events:none}
-    body.mob-left .panel.left,body.mob-right .panel.right{transform:translateX(-50%) translateY(0);opacity:1;pointer-events:auto}
-    .hint{display:none}
-    .msg{bottom:54px}
+    .gift-mode .mobile-tabs{display:none!important}
+    .panel{top:106px;bottom:max(14px,env(safe-area-inset-bottom));width:min(350px,calc(100vw - 24px))!important;left:50%!important;right:auto!important;transform:translateX(-50%) translateY(20px)!important;opacity:0!important;pointer-events:none!important}
+    body.mob-left .panel.left,body.mob-right .panel.right{transform:translateX(-50%) translateY(0)!important;opacity:1!important;pointer-events:auto!important}
+    .stage-tools{top:112px;right:12px!important;padding:5px;gap:5px}
+    .stage-tools button{width:30px;height:30px}
+    .wrap-strip{bottom:max(14px,env(safe-area-inset-bottom));gap:7px}
+    .wrap-strip .mini-card{width:44px;height:44px}
+    .msg-stage{bottom:72px;gap:12px}
+    .msg h1{white-space:normal;font-size:1.55rem}
   }
 </style>
 </head>
 <body>
-<header class="top-bar">
-  <a class="brand" href="/bouquet-maker.html">
-    <span class="brand-mark">
-      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" style="color:#ff8fb3"><path d="M12 3c2 3 4 5.5 4 8a4 4 0 0 1-8 0c0-2.5 2-5 4-8zm-6 7c2.5 1 4.5 3 5 5.5A4 4 0 0 1 5.5 18c-1.5-2-1-5.5.5-8zm12 0c1.5 2.5 2 6 .5 8a4 4 0 0 1-5.5-2.5c.5-2.5 2.5-4.5 5-5.5z"/></svg>
-    </span>
-    <span class="brand-text">
-      <strong>BloomGift</strong>
-      <span>Flower Studio</span>
-    </span>
-  </a>
-  <div class="top-pill">
-    <button type="button" class="active">Customize</button>
-    <button type="button" id="topHideUI">Preview</button>
-  </div>
-  <div style="width:120px"></div>
-</header>
-<div class="pedestal" aria-hidden="true"></div>
+
+<div class="ambient-petals" aria-hidden="true">
+  <span class="ap"></span><span class="ap"></span><span class="ap"></span><span class="ap"></span><span class="ap"></span>
+</div>
 
 <canvas id="gl"></canvas>
 
-<a class="gift-own-btn" href="/bouquet-maker.html">Make your own</a>
+<div class="pedestal" id="pedestal" aria-hidden="true">
+  <div class="pedestal-disc"></div>
+  <div class="pedestal-inner"></div>
+</div>
+
+<!-- TOP NAVIGATION HEADER -->
+<header class="top-bar">
+  <a class="brand" href="/bouquet-maker.html">
+    <svg width="32" height="32" viewBox="0 0 36 36" fill="none">
+      <defs>
+        <linearGradient id="logoG" x1="6" y1="4" x2="30" y2="32" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#ffb8d2"/>
+          <stop offset="100%" stop-color="#e05288"/>
+        </linearGradient>
+      </defs>
+      <path d="M18 5c3.5 5 5.8 9.2 5.8 13.5 0 4.2-2.6 7.5-5.8 7.5s-5.8-3.3-5.8-7.5C12.2 14.2 14.5 10 18 5z" fill="url(#logoG)"/>
+      <path d="M7 14c3.6.8 7.2 3.8 8.8 8.2-1 3.4-4 4.8-7 3.8C6 25 5.2 19.6 7 14z" fill="url(#logoG)" opacity="0.82"/>
+      <path d="M29 14c-3.6.8-7.2 3.8-8.8 8.2 1 3.4 4 4.8 7 3.8 2.8-1 3.6-6.4 1.8-12z" fill="url(#logoG)" opacity="0.82"/>
+      <path d="M10 29c5 2 11 2 16 0" stroke="#ffb8d2" stroke-width="1.8" stroke-linecap="round" opacity="0.7"/>
+    </svg>
+    <span class="brand-text">
+      <strong>BloomGift</strong>
+      <span>Flower Shop</span>
+    </span>
+  </a>
+
+  <nav class="nav-pill" aria-label="Primary">
+    <button type="button" class="active" id="navCustomize">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 2a3 3 0 0 1 3 3c0 1.4-1 2.7-3 4-2-1.3-3-2.6-3-4a3 3 0 0 1 3-3zm0 20a3 3 0 0 1-3-3c0-1.4 1-2.7 3-4 2 1.3 3 2.6 3 4a3 3 0 0 1-3 3zM2 12a3 3 0 0 1 3-3c1.4 0 2.7 1 4 3-1.3 2-2.6 3-4 3a3 3 0 0 1-3-3zm20 0a3 3 0 0 1-3 3c-1.4 0-2.7-1-4-3 1.3-2 2.6-3 4-3a3 3 0 0 1 3 3z"/></svg>
+      Customize
+    </button>
+    <button type="button" id="navCollections">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M3 12h18" opacity="0.5"/></svg>
+      Collections
+    </button>
+    <button type="button" id="navOccasions">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 8l-9-5-9 5v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg>
+      Occasions
+    </button>
+    <button type="button" id="navGiftCards">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-1.5-3-5-3-5-1s3.5 1 5 1zm0 0c1.5-3 5-3 5-1s-3.5 1-5 1z"/></svg>
+      Gift Cards
+    </button>
+  </nav>
+
+  <div class="top-actions">
+    <button class="icon-btn" id="topSearchBtn" title="Search flowers" aria-label="Search flowers">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    </button>
+    <button class="icon-btn" id="topHeartBtn" title="Surprise bouquet" aria-label="Surprise bouquet">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M12 20.5s-7.5-4.7-9.2-9C1.5 8 3.6 4.5 7.4 4.5c2 0 3.6 1 4.6 2.5 1-1.5 2.6-2.5 4.6-2.5 3.8 0 5.9 3.5 4.6 7-1.7 4.3-9.2 9-9.2 9z"/></svg>
+    </button>
+    <button class="icon-btn" id="topCartBtn" title="Bouquet details" aria-label="Bouquet details">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M6 7h12l1 13H5L6 7z"/><path d="M9 7a3 3 0 0 1 6 0"/></svg>
+      <span class="badge" id="topBadge">7</span>
+    </button>
+    <button class="icon-btn bordered" id="topPreviewBtn" title="Toggle UI preview" aria-label="Toggle UI preview">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="12" cy="8" r="4"/><path d="M4 20c1.5-4 5-6 8-6s6.5 2 8 6"/></svg>
+    </button>
+  </div>
+</header>
+
+<a class="gift-own-btn" href="/bouquet-maker.html">Make your own bouquet</a>
 
 <div class="mobile-tabs" aria-label="Panel switcher">
   <button id="tabView" class="active">3D View</button>
@@ -338,87 +609,258 @@
   <button id="tabStyle">Style &amp; Gift</button>
 </div>
 
-<aside class="panel left" aria-label="Choose flowers">
-  <div class="panel-head">
-    <h2>Flower Shop</h2>
-    <span class="cart-badge" id="cartCount">0 stems</span>
+<!-- LEFT PANEL: ADD FLOWERS -->
+<aside class="panel left" aria-label="Add Flowers">
+  <div class="panel-title">
+    <h2>Add Flowers</h2>
+    <p>Choose from our 25 premium flowers</p>
   </div>
-  <input id="flowerSearch" class="search-input" type="search" placeholder="Search 25 flowers...">
-  <div class="flower-grid" id="flowerList"></div>
-  <div class="btn-row">
-    <button class="small-btn" id="btnRandom">Surprise</button>
-    <button class="small-btn" id="btnClear">Clear</button>
+  <div class="search-wrap">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input id="flowerSearch" class="search-input" type="search" placeholder="Search flowers...">
+  </div>
+  <div class="cat-row" id="catRow">
+    <button class="cat-pill active" data-cat="all">All</button>
+    <button class="cat-pill" data-cat="popular">Popular</button>
+    <button class="cat-pill" data-cat="roses">Roses</button>
+    <button class="cat-pill" data-cat="lilies">Lilies</button>
+    <button class="cat-pill" id="catMoreBtn" type="button">More &#9662;</button>
+  </div>
+  <div class="cat-more-wrap" id="catMoreWrap">
+    <button class="cat-pill" data-cat="sunny">Sunny</button>
+    <button class="cat-pill" data-cat="soft">Pastel</button>
+    <button class="cat-pill" data-cat="wild">Fillers</button>
+  </div>
+  <div class="flower-scroll">
+    <div class="flower-grid" id="flowerList"></div>
   </div>
 </aside>
 
-<aside class="panel right" aria-label="Customize bouquet">
-  <h2>Style &amp; Gift</h2>
-  <div class="group">
-    <span class="label">Arrangement</span>
-    <div class="arr-grid" id="arrGrid"></div>
-  </div>
-  <div class="group">
-    <span class="label">Flower Tint</span>
-    <div class="swatches" id="flowerTintSwatches"></div>
-  </div>
-  <div class="group">
-    <span class="label">Wrapping Paper</span>
-    <div class="swatches" id="paperSwatches"></div>
-  </div>
-  <div class="group">
-    <span class="label">Ribbon Color</span>
-    <div class="swatches" id="ribbonSwatches"></div>
-  </div>
-  <div class="group">
-    <span class="label">Gift Card</span>
-    <div class="two-col">
-      <input id="toInput" class="field" maxlength="32" placeholder="To (name)">
-      <input id="fromInput" class="field" maxlength="32" placeholder="From (you)">
-    </div>
-    <textarea id="msgInput" class="msg-input" maxlength="90">This is for you</textarea>
-  </div>
-  <div class="group">
-    <span class="label">Message Reveal</span>
-    <div class="opt-row" id="revealOpts"></div>
-    <span class="label" style="margin-top:4px">Message Font</span>
-    <div class="opt-row" id="fontOpts"></div>
-    <span class="label" style="margin-top:4px">Message Color</span>
-    <div class="swatches" id="msgColorSwatches"></div>
-    <button class="small-btn" id="btnReplayMsg" type="button" style="margin-top:4px">Replay Reveal</button>
-  </div>
-  <button class="gift-btn" id="btnShare">
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-1.5-3-5-3-5-1s3.5 1 5 1zm0 0c1.5-3 5-3 5-1s-3.5 1-5 1z"/></svg>
-    Create Gift Link
+<!-- VERTICAL FLOATING STAGE TOOLS -->
+<div class="stage-tools" aria-label="Stage tools">
+  <button id="btnAutoSpin" title="Toggle 360° auto-rotate" aria-label="Toggle auto-rotate">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12a9 9 0 0 1-15.5 6.3L3 16M3 12A9 9 0 0 1 18.5 5.7L21 8"/><path d="M21 3v5h-5M3 21v-5h5"/></svg>
   </button>
-</aside>
+  <button id="btnFullscreen" title="Toggle clean preview" aria-label="Toggle clean preview">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+  </button>
+  <button id="btnSparkleMix" title="Surprise bouquet" aria-label="Surprise bouquet">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l1.6 4.9L18.5 9.5l-4.9 1.6L12 16l-1.6-4.9L5.5 9.5l4.9-1.6L12 3zm6.5 11.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2z"/></svg>
+  </button>
+  <button id="zoomIn" title="Zoom in (+)" aria-label="Zoom in">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M11 8v6M8 11h6"/></svg>
+  </button>
+  <button id="zoomOut" title="Zoom out (-)" aria-label="Zoom out">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8 11h6"/></svg>
+  </button>
+  <button id="btnDownload" title="Download PNG image" aria-label="Download image">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+  </button>
+</div>
 
-<div class="msg" id="msgBox">
-  <div class="msg-wrap">
+<!-- CENTER MESSAGE + CHEVRONS -->
+<div class="msg-stage">
+  <button class="chev-btn" id="prevArr" type="button" title="Previous arrangement" aria-label="Previous arrangement">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m15 18-6-6 6-6"/></svg>
+  </button>
+  <div class="msg" id="msgBox">
     <div class="msg-content">
       <h1 id="msgText">This is for you</h1>
-      <div class="meta" id="msgMeta"></div>
+      <div class="msg-divider"><i></i><svg width="10" height="10" viewBox="0 0 24 24" fill="currentColor"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg><i></i></div>
+      <div class="meta" id="msgMeta">FOR HER &middot; FROM YOU</div>
     </div>
     <button class="msg-seal" id="msgSeal" type="button" aria-label="Tap to reveal message">
       <span class="seal-wax">
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="color:#ffe8ef"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" style="color:#ffe8ef"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
       </span>
       Tap to reveal message
     </button>
   </div>
-</div>
-<div class="hint">Drag 360&deg; &middot; Scroll to zoom &middot; Space to pause</div>
-<div class="bottom-bar">
-  <button id="toggleUI" class="txt">Hide UI</button>
-  <button id="btnDownload" class="txt" title="Download image" style="display:inline-flex;align-items:center;gap:5px">
-    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-    Save
+  <button class="chev-btn" id="nextArr" type="button" title="Next arrangement" aria-label="Next arrangement">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
   </button>
-  <button id="zoomOut" title="Zoom out">&minus;</button>
-  <span class="zoom-readout" id="zoomReadout">100%</span>
-  <button id="zoomIn" title="Zoom in">+</button>
-  <button id="zoomReset" class="txt" title="Reset view">Reset</button>
 </div>
 
+<!-- BOTTOM CENTER WRAP THUMBNAILS -->
+<div class="wrap-strip" id="bottomWrapStrip" aria-label="Quick wrap styles"></div>
+
+<!-- RIGHT PANEL: TABS + STYLE + STICKY FOOTER -->
+<aside class="panel right" aria-label="Wrap, style and gift card">
+  <div class="r-tabs">
+    <button class="r-tab active" data-pane="wrap" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18"/></svg>
+      Wrap &amp; Style
+    </button>
+    <button class="r-tab" data-pane="message" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      Message
+    </button>
+    <button class="r-tab" data-pane="details" type="button">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2" fill="#1a1019"/><circle cx="15" cy="12" r="2" fill="#1a1019"/><circle cx="10" cy="18" r="2" fill="#1a1019"/></svg>
+      Details
+    </button>
+  </div>
+
+  <div class="r-body">
+    <!-- Pane 1: Wrap & Style -->
+    <div class="r-pane active" id="pane-wrap">
+      <div>
+        <div class="sec-label">Wrapping Style</div>
+        <div class="mini-grid" id="wrapStyleGrid"></div>
+      </div>
+      <div>
+        <div class="sec-label">Wrap Color</div>
+        <div class="swatch-row" id="paperSwatches"></div>
+      </div>
+      <div>
+        <div class="sec-label">Ribbon Style &amp; Color</div>
+        <div class="mini-grid" style="grid-template-columns:repeat(6,1fr)" id="ribbonGrid"></div>
+      </div>
+      <div>
+        <div class="sec-label">Message on Bouquet</div>
+        <div class="ta-wrap">
+          <textarea id="msgInput" class="msg-input" maxlength="80" placeholder="Write a sweet note...">This is for you</textarea>
+          <span class="char-count" id="charCount">15/80</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pane 2: Message -->
+    <div class="r-pane" id="pane-message">
+      <div>
+        <div class="sec-label">Gift Card Names</div>
+        <div class="two-col">
+          <input id="toInput" class="field" maxlength="32" placeholder="To (name)">
+          <input id="fromInput" class="field" maxlength="32" placeholder="From (you)">
+        </div>
+      </div>
+      <div>
+        <div class="sec-label">Reveal Animation</div>
+        <div class="pill-row" id="revealOpts"></div>
+      </div>
+      <div>
+        <div class="sec-label">Message Font</div>
+        <div class="pill-row" id="fontOpts"></div>
+      </div>
+      <div>
+        <div class="sec-label">Message Color</div>
+        <div class="swatch-row" id="msgColorSwatches" style="justify-content:flex-start;gap:9px"></div>
+      </div>
+      <div>
+        <div class="sec-label">Flower Tint</div>
+        <div class="swatch-row" id="flowerTintSwatches" style="justify-content:flex-start;gap:8px"></div>
+      </div>
+      <button class="small-btn" id="btnReplayMsg" type="button">Seal &amp; Test Reveal</button>
+    </div>
+
+    <!-- Pane 3: Details -->
+    <div class="r-pane" id="pane-details">
+      <div>
+        <div class="sec-label">Arrangement <span class="sub">360° Full</span></div>
+        <div class="arr-grid" id="arrGrid"></div>
+      </div>
+      <div>
+        <div class="sec-label">Selected Flowers <span class="sub" id="detailStems">0 stems</span></div>
+        <div class="detail-list" id="detailList"></div>
+      </div>
+      <div class="btn-row">
+        <button class="small-btn" id="btnRandom" type="button">Surprise</button>
+        <button class="small-btn" id="btnClear" type="button">Clear All</button>
+      </div>
+      <button class="small-btn" id="btnResetView" type="button">Reset Camera &amp; Zoom</button>
+    </div>
+  </div>
+
+  <div class="r-footer">
+    <div class="r-total">
+      <span>Total</span>
+      <strong id="cartCount">7 stems</strong>
+    </div>
+    <button class="cta-btn" id="btnShare" type="button">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-1.5-3-5-3-5-1s3.5 1 5 1zm0 0c1.5-3 5-3 5-1s-3.5 1-5 1z"/></svg>
+      Create Gift Link
+    </button>
+  </div>
+</aside>
+
+<!-- COLLECTIONS MODAL -->
+<div class="modal-bg" id="collectionsModal">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>Curated Collections</h3>
+      <button class="icon-btn" data-close="collectionsModal" aria-label="Close">&times;</button>
+    </div>
+    <p>Pick a balanced 360° florist arrangement and customize it however you like.</p>
+    <div class="preset-grid" id="collectionsGrid"></div>
+  </div>
+</div>
+
+<!-- OCCASIONS MODAL -->
+<div class="modal-bg" id="occasionsModal">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>Occasions &amp; Themes</h3>
+      <button class="icon-btn" data-close="occasionsModal" aria-label="Close">&times;</button>
+    </div>
+    <p>Apply a matching wrap, ribbon, and message for the moment.</p>
+    <div class="preset-grid" id="occasionsGrid"></div>
+  </div>
+</div>
+
+<!-- SHARE MODAL -->
+<div class="modal-bg" id="shareModal">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>Your gift link is ready</h3>
+      <button class="icon-btn" data-close="shareModal" aria-label="Close">&times;</button>
+    </div>
+    <p>Send this private link to someone special. It opens sealed in clean 3D gift mode with your message.</p>
+    <div class="link-box">
+      <input id="shareLink" class="field" readonly>
+      <button class="small-btn" id="copyBtn" style="flex:0 0 auto;padding:0 16px">Copy</button>
+    </div>
+    <div class="social-grid" aria-label="Share on social media">
+      <a class="soc-btn" id="shareWA" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="currentColor" style="color:#25D366"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5.1-1.3A10 10 0 1 0 12 2zm5.5 14.1c-.2.6-1.3 1.2-1.9 1.3-.5.1-1.1.1-1.8-.1-.4-.1-1-.3-1.7-.6-2.9-1.2-4.8-4.2-4.9-4.4-.1-.2-1.2-1.6-1.2-3 0-1.4.7-2.1 1-2.4.2-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5.2.6.8 1.9.9 2 .1.1.1.3 0 .5-.1.2-.2.3-.3.5-.1.2-.3.3-.4.5-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.4 2.4 1.5.3.1.5.1.7-.1.2-.2.8-.9 1-1.2.2-.3.4-.2.7-.1.3.1 1.8.8 2.1 1 .3.2.5.2.6.4.1.2.1.8-.1 1.4z"/></svg>
+        WhatsApp
+      </a>
+      <a class="soc-btn" id="shareFB" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="currentColor" style="color:#1877F2"><path d="M22 12a10 10 0 1 0-11.6 9.9v-7H7.9V12h2.5V9.8c0-2.5 1.5-3.9 3.8-3.9 1.1 0 2.2.2 2.2.2v2.4h-1.3c-1.2 0-1.6.8-1.6 1.6V12h2.8l-.4 2.9h-2.4v7A10 10 0 0 0 22 12z"/></svg>
+        Facebook
+      </a>
+      <a class="soc-btn" id="shareX" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="currentColor" style="color:#f4f4f6"><path d="M18.9 2H22l-6.8 7.8L23 22h-6.2l-4.9-6.4L6.3 22H3.2l7.3-8.3L1 2h6.4l4.4 5.8L18.9 2zm-1.1 18h1.7L6.7 3.9H4.9L17.8 20z"/></svg>
+        X
+      </a>
+      <a class="soc-btn" id="shareTG" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="currentColor" style="color:#2AABEE"><path d="M21.9 4.3 18.7 19c-.2 1.1-.9 1.3-1.8.8l-4.9-3.6-2.4 2.3c-.3.3-.5.5-1 .5l.4-5L18 5.9c.4-.3-.1-.5-.6-.2L6.3 12.6 1.6 11c-1-.3-1-1 .2-1.5l18.6-7.2c.8-.3 1.6.2 1.5 2z"/></svg>
+        Telegram
+      </a>
+      <a class="soc-btn" id="shareMsg" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="currentColor" style="color:#00B2FF"><path d="M12 2C6.5 2 2 6.1 2 11.2c0 2.9 1.4 5.5 3.7 7.2V22l3.4-1.9c.9.2 1.9.4 2.9.4 5.5 0 10-4.1 10-9.2S17.5 2 12 2zm1 12.4-2.5-2.7-5 2.7 5.5-5.8 2.6 2.7 4.9-2.7-5.5 5.8z"/></svg>
+        Messenger
+      </a>
+      <a class="soc-btn" id="shareEmail">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:#ffb86c"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
+        Email
+      </a>
+      <a class="soc-btn" id="shareSMS">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:#7ee081"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        SMS
+      </a>
+      <button class="soc-btn" id="shareNative" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:#f58fb3"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>
+        More
+      </button>
+    </div>
+    <div class="btn-row">
+      <button class="small-btn" id="previewGift" type="button">Open Gift Preview</button>
+      <button class="small-btn" data-close="shareModal" type="button">Done</button>
+    </div>
+  </div>
+</div>
+
+<!-- INVALID GIFT SCREEN -->
 <div class="not-found" id="notFoundOverlay" role="dialog" aria-label="Gift not found">
   <div class="not-found-card">
     <h2>Gift link not found</h2>
@@ -427,60 +869,11 @@
   </div>
 </div>
 
-<div class="modal-bg" id="shareModal">
-  <div class="modal">
-    <h3>Your gift link is ready</h3>
-    <p>Send this private link to someone special. It opens directly in clean 3D gift mode with your message.</p>
-    <div class="link-box">
-      <input id="shareLink" class="field" readonly>
-      <button class="small-btn" id="copyBtn" style="flex:0 0 auto;padding:0 14px">Copy</button>
-    </div>
-    <div class="social-grid" aria-label="Share on social media">
-      <a class="soc-btn" id="shareWA" target="_blank" rel="noopener" title="Share on WhatsApp">
-        <svg viewBox="0 0 24 24" fill="currentColor" style="color:#25D366"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5.1-1.3A10 10 0 1 0 12 2zm5.5 14.1c-.2.6-1.3 1.2-1.9 1.3-.5.1-1.1.1-1.8-.1-.4-.1-1-.3-1.7-.6-2.9-1.2-4.8-4.2-4.9-4.4-.1-.2-1.2-1.6-1.2-3 0-1.4.7-2.1 1-2.4.2-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5.2.6.8 1.9.9 2 .1.1.1.3 0 .5-.1.2-.2.3-.3.5-.1.2-.3.3-.4.5-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.4 2.4 1.5.3.1.5.1.7-.1.2-.2.8-.9 1-1.2.2-.3.4-.2.7-.1.3.1 1.8.8 2.1 1 .3.2.5.2.6.4.1.2.1.8-.1 1.4z"/></svg>
-        WhatsApp
-      </a>
-      <a class="soc-btn" id="shareFB" target="_blank" rel="noopener" title="Share on Facebook">
-        <svg viewBox="0 0 24 24" fill="currentColor" style="color:#1877F2"><path d="M22 12a10 10 0 1 0-11.6 9.9v-7H7.9V12h2.5V9.8c0-2.5 1.5-3.9 3.8-3.9 1.1 0 2.2.2 2.2.2v2.4h-1.3c-1.2 0-1.6.8-1.6 1.6V12h2.8l-.4 2.9h-2.4v7A10 10 0 0 0 22 12z"/></svg>
-        Facebook
-      </a>
-      <a class="soc-btn" id="shareX" target="_blank" rel="noopener" title="Share on X">
-        <svg viewBox="0 0 24 24" fill="currentColor" style="color:#f4f4f6"><path d="M18.9 2H22l-6.8 7.8L23 22h-6.2l-4.9-6.4L6.3 22H3.2l7.3-8.3L1 2h6.4l4.4 5.8L18.9 2zm-1.1 18h1.7L6.7 3.9H4.9L17.8 20z"/></svg>
-        X
-      </a>
-      <a class="soc-btn" id="shareTG" target="_blank" rel="noopener" title="Share on Telegram">
-        <svg viewBox="0 0 24 24" fill="currentColor" style="color:#2AABEE"><path d="M21.9 4.3 18.7 19c-.2 1.1-.9 1.3-1.8.8l-4.9-3.6-2.4 2.3c-.3.3-.5.5-1 .5l.4-5L18 5.9c.4-.3-.1-.5-.6-.2L6.3 12.6 1.6 11c-1-.3-1-1 .2-1.5l18.6-7.2c.8-.3 1.6.2 1.5 2z"/></svg>
-        Telegram
-      </a>
-      <a class="soc-btn" id="shareMsg" target="_blank" rel="noopener" title="Share via Messenger">
-        <svg viewBox="0 0 24 24" fill="currentColor" style="color:#00B2FF"><path d="M12 2C6.5 2 2 6.1 2 11.2c0 2.9 1.4 5.5 3.7 7.2V22l3.4-1.9c.9.2 1.9.4 2.9.4 5.5 0 10-4.1 10-9.2S17.5 2 12 2zm1 12.4-2.5-2.7-5 2.7 5.5-5.8 2.6 2.7 4.9-2.7-5.5 5.8z"/></svg>
-        Messenger
-      </a>
-      <a class="soc-btn" id="shareEmail" title="Share via Email">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:#ffb86c"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
-        Email
-      </a>
-      <a class="soc-btn" id="shareSMS" title="Share via SMS">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:#7ee081"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-        SMS
-      </a>
-      <button class="soc-btn" id="shareNative" type="button" title="More apps">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:#f58fb3"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg>
-        More
-      </button>
-    </div>
-    <div class="btn-row">
-      <button class="small-btn" id="previewGift">Open Preview</button>
-      <button class="small-btn" id="closeModal">Done</button>
-    </div>
-  </div>
-</div>
-
 <script>
 const TAU = Math.PI * 2;
 const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 const cv = document.getElementById('gl');
-const gl = cv.getContext('webgl', { antialias: true, alpha: false, preserveDrawingBuffer: true });
+const gl = cv.getContext('webgl', { antialias: true, alpha: true, preserveDrawingBuffer: true });
 
 let _s = 20261225;
 function reseed(s) { _s = s >>> 0; }
@@ -493,65 +886,174 @@ const norm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / 
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const LIGHT = norm([-0.35, 0.58, 0.74]);
 
-// 25 Flower types (NO emojis — custom SVG vector previews generated per flower!)
-const FLOWER_TYPES = [
-  { id: 'sunflower', name: 'Sunflower', kind: 'sun', petals: 14, c1: '#ffce24', c2: '#e6780c', center: '#3a1d0b', def: 2 },
-  { id: 'lily', name: 'Lily', kind: 'lily', petals: 6, c1: '#f45184', c2: '#ffd4e3', center: '#e6b832', def: 2 },
-  { id: 'spider', name: 'Spider Lily', kind: 'spider', petals: 6, c1: '#ee1a2c', c2: '#ff8a80', center: '#ffd166', def: 1 },
-  { id: 'rose', name: 'Rose', kind: 'rose', petals: 10, c1: '#d91f48', c2: '#ff7092', center: '#6b081e', def: 1 },
-  { id: 'tulip', name: 'Tulip', kind: 'tulip', petals: 6, c1: '#f25c84', c2: '#ffb8cc', center: '#ffd86b', def: 0 },
-  { id: 'lavender', name: 'Lavender', kind: 'spike', petals: 8, c1: '#9d74e8', c2: '#d8c4ff', center: '#4c2c8a', def: 0 },
-  { id: 'daisy', name: 'Daisy', kind: 'sun', petals: 12, c1: '#fff9ee', c2: '#e8e0d0', center: '#f5b818', def: 0 },
-  { id: 'sakura', name: 'Cherry Blossom', kind: 'round', petals: 5, c1: '#ffadc6', c2: '#fff0f5', center: '#e86892', def: 0 },
-  { id: 'lotus', name: 'Lotus', kind: 'lotus', petals: 10, c1: '#f58ebc', c2: '#ffe6f0', center: '#f4d35e', def: 0 },
-  { id: 'babys', name: "Baby's Breath", kind: 'cluster', petals: 6, c1: '#ffffff', c2: '#ffe8f0', center: '#f5d7e0', def: 1 },
-  { id: 'peony', name: 'Peony', kind: 'rose', petals: 12, c1: '#f78fb3', c2: '#ffe2ec', center: '#c44569', def: 0 },
-  { id: 'orchid', name: 'Orchid', kind: 'lily', petals: 5, c1: '#c06cf2', c2: '#f0d6ff', center: '#ffb703', def: 0 },
-  { id: 'hydrangea', name: 'Hydrangea', kind: 'cluster', petals: 8, c1: '#74b9ff', c2: '#dff0ff', center: '#4a90e2', def: 0 },
-  { id: 'marigold', name: 'Marigold', kind: 'sun', petals: 16, c1: '#ff9f1c', c2: '#e05a00', center: '#8c2d00', def: 0 },
-  { id: 'hibiscus', name: 'Hibiscus', kind: 'round', petals: 5, c1: '#ff3b5c', c2: '#ff99aa', center: '#ffd166', def: 0 },
-  { id: 'carnation', name: 'Carnation', kind: 'rose', petals: 14, c1: '#ff6b8b', c2: '#ffc4d2', center: '#a82040', def: 0 },
-  { id: 'dahlia', name: 'Dahlia', kind: 'sun', petals: 18, c1: '#d63384', c2: '#ff85b8', center: '#5a0e32', def: 0 },
-  { id: 'iris', name: 'Iris', kind: 'lily', petals: 6, c1: '#5c6bc0', c2: '#b8c4ff', center: '#ffd54f', def: 0 },
-  { id: 'daffodil', name: 'Daffodil', kind: 'round', petals: 6, c1: '#ffe64d', c2: '#fff7ad', center: '#ff9900', def: 0 },
-  { id: 'camellia', name: 'Camellia', kind: 'rose', petals: 9, c1: '#e63946', c2: '#ff99a2', center: '#ffca3a', def: 0 },
-  { id: 'gardenia', name: 'Gardenia', kind: 'rose', petals: 9, c1: '#f8f9f0', c2: '#e2ead4', center: '#d4dc9e', def: 0 },
-  { id: 'poppy', name: 'Poppy', kind: 'round', petals: 4, c1: '#e62222', c2: '#ff7050', center: '#1a1212', def: 0 },
-  { id: 'bluebell', name: 'Bluebell', kind: 'tulip', petals: 5, c1: '#4d7cff', c2: '#a8c0ff', center: '#eef2ff', def: 0 },
-  { id: 'jasmine', name: 'Jasmine', kind: 'round', petals: 5, c1: '#fffdf5', c2: '#eef5d8', center: '#e6d880', def: 0 },
-  { id: 'chrysanthemum', name: 'Chrysanthemum', kind: 'sun', petals: 20, c1: '#f4a261', c2: '#ffe0a3', center: '#b55618', def: 0 },
-];
-
 function hexToRgb(h) {
-  const n = parseInt(h.slice(1), 16);
+  const clean = (h || '#ffffff').replace('#', '');
+  const n = parseInt(clean.length === 3 ? clean.replace(/(.)/g, '$1$1') : clean, 16);
   return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255];
 }
-function makeFlowerSVG(f) {
-  if (f.kind === 'spike') {
-    let dots = '';
-    for (let i = 0; i < 8; i++) dots += `<circle cx="${17 + (i % 2 ? 3 : -3)}" cy="${8 + i * 3}" r="2.7" fill="${i % 2 ? f.c1 : f.c2}"/>`;
-    return `<svg viewBox="0 0 34 34"><line x1="17" y1="31" x2="17" y2="8" stroke="#4d8a45" stroke-width="2" stroke-linecap="round"/>${dots}</svg>`;
-  }
-  if (f.kind === 'cluster') {
-    const pts = [[17, 10], [11, 15], [23, 15], [13, 22], [21, 22], [17, 17]];
-    return `<svg viewBox="0 0 34 34">${pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.3" fill="${f.c1}" opacity="0.92"/><circle cx="${x}" cy="${y}" r="1.4" fill="${f.center}"/>`).join('')}</svg>`;
-  }
-  if (f.kind === 'tulip') {
-    return `<svg viewBox="0 0 34 34"><path d="M17 30C10 28 7 20 9 10c3 2 5 4 8 6 3-2 5-4 8-6 2 10-1 18-8 20z" fill="${f.c1}"/><path d="M17 28c-3-3-4-9-2-18 2 2 2 2 2 2s0 0 2-2c2 9 1 15-2 18z" fill="${f.c2}" opacity="0.7"/></svg>`;
-  }
-  let ps = '';
-  const cnt = Math.min(f.petals, 14);
-  for (let i = 0; i < cnt; i++) {
-    const a = (i * 360 / cnt).toFixed(1);
-    const rx = f.kind === 'spider' ? 2.1 : f.kind === 'sun' ? 2.6 : 4.6;
-    const ry = f.kind === 'spider' ? 11.5 : 8.2;
-    ps += `<ellipse cx="17" cy="9.5" rx="${rx}" ry="${ry}" fill="${i % 2 ? f.c1 : f.c2}" transform="rotate(${a} 17 17)" opacity="0.92"/>`;
-  }
-  return `<svg viewBox="0 0 34 34">${ps}<circle cx="17" cy="17" r="${f.kind === 'sun' ? 5.2 : 3.2}" fill="${f.center}"/></svg>`;
+function shadeHex(h, factor) {
+  const [r, g, b] = hexToRgb(h);
+  const f = v => Math.max(0, Math.min(255, Math.round(v * 255 * factor)));
+  return `rgb(${f(r)},${f(g)},${f(b)})`;
 }
 
+// 25 Flower Types with categories (NO emojis — rich multi-layered SVG artwork!)
+const FLOWER_TYPES = [
+  { id: 'rose', name: 'Rose', cat: ['popular', 'roses'], kind: 'rose', petals: 10, c1: '#c81834', c2: '#ff5274', center: '#5a0714', def: 1 },
+  { id: 'lily', name: 'Lily', cat: ['popular', 'lilies'], kind: 'lily', petals: 6, c1: '#e63a7a', c2: '#ffd4e6', center: '#e6b832', def: 2 },
+  { id: 'sunflower', name: 'Sunflower', cat: ['popular', 'sunny'], kind: 'sun', petals: 14, c1: '#ffd024', c2: '#e6780c', center: '#3a1d0b', def: 1 },
+  { id: 'tulip', name: 'Tulip', cat: ['popular', 'soft'], kind: 'tulip', petals: 6, c1: '#e84d7e', c2: '#ffb8d0', center: '#ffd86b', def: 0 },
+  { id: 'lavender', name: 'Lavender', cat: ['popular', 'soft', 'wild'], kind: 'spike', petals: 8, c1: '#865ad6', c2: '#c9adff', center: '#4c2c8a', def: 0 },
+  { id: 'daisy', name: 'Daisy', cat: ['popular', 'sunny', 'wild'], kind: 'sun', petals: 12, c1: '#ffffff', c2: '#e5e0d4', center: '#f5b818', def: 0 },
+  { id: 'sakura', name: 'Cherry Blossom', cat: ['popular', 'soft'], kind: 'round', petals: 5, c1: '#ffa8c4', c2: '#fff2f6', center: '#e86892', def: 0 },
+  { id: 'lotus', name: 'Lotus', cat: ['popular', 'lilies', 'soft'], kind: 'lotus', petals: 10, c1: '#e86da4', c2: '#ffe4ef', center: '#f4d35e', def: 0 },
+  { id: 'babys', name: "Baby's Breath", cat: ['popular', 'wild', 'soft'], kind: 'cluster', petals: 6, c1: '#ffffff', c2: '#f2f7ed', center: '#f0dec8', def: 1 },
+  { id: 'spider', name: 'Spider Lily', cat: ['lilies'], kind: 'spider', petals: 6, c1: '#ee1a2c', c2: '#ff8a80', center: '#ffd166', def: 1 },
+  { id: 'peony', name: 'Peony', cat: ['roses', 'soft'], kind: 'rose', petals: 12, c1: '#f078a6', c2: '#ffe2ee', center: '#c44569', def: 0 },
+  { id: 'orchid', name: 'Orchid', cat: ['lilies', 'soft'], kind: 'lily', petals: 5, c1: '#ba64ec', c2: '#f0d6ff', center: '#ffb703', def: 0 },
+  { id: 'hydrangea', name: 'Hydrangea', cat: ['soft', 'wild'], kind: 'cluster', petals: 8, c1: '#74b9ff', c2: '#dff0ff', center: '#4a90e2', def: 0 },
+  { id: 'marigold', name: 'Marigold', cat: ['sunny'], kind: 'sun', petals: 16, c1: '#ff9f1c', c2: '#d95300', center: '#802800', def: 0 },
+  { id: 'hibiscus', name: 'Hibiscus', cat: ['sunny', 'roses'], kind: 'round', petals: 5, c1: '#ff3b5c', c2: '#ff9fb0', center: '#ffd166', def: 0 },
+  { id: 'carnation', name: 'Carnation', cat: ['roses', 'soft'], kind: 'rose', petals: 14, c1: '#f56286', c2: '#ffc8d6', center: '#a82040', def: 0 },
+  { id: 'dahlia', name: 'Dahlia', cat: ['roses'], kind: 'sun', petals: 18, c1: '#cc2e7c', c2: '#ff85b8', center: '#5a0e32', def: 0 },
+  { id: 'iris', name: 'Iris', cat: ['lilies'], kind: 'lily', petals: 6, c1: '#5c6bc0', c2: '#b8c4ff', center: '#ffd54f', def: 0 },
+  { id: 'daffodil', name: 'Daffodil', cat: ['sunny', 'lilies'], kind: 'round', petals: 6, c1: '#ffe64d', c2: '#fff7ad', center: '#ff9900', def: 0 },
+  { id: 'camellia', name: 'Camellia', cat: ['roses'], kind: 'rose', petals: 9, c1: '#e03546', c2: '#ff9ba6', center: '#ffca3a', def: 0 },
+  { id: 'gardenia', name: 'Gardenia', cat: ['roses', 'soft'], kind: 'rose', petals: 9, c1: '#f8faf0', c2: '#dde8ce', center: '#cad68c', def: 0 },
+  { id: 'poppy', name: 'Poppy', cat: ['wild', 'sunny'], kind: 'round', petals: 4, c1: '#e62222', c2: '#ff7050', center: '#1a1212', def: 0 },
+  { id: 'bluebell', name: 'Bluebell', cat: ['wild', 'soft'], kind: 'tulip', petals: 5, c1: '#4d7cff', c2: '#a8c0ff', center: '#eef2ff', def: 0 },
+  { id: 'jasmine', name: 'Jasmine', cat: ['wild', 'soft'], kind: 'round', petals: 5, c1: '#fffdf5', c2: '#e9f2d0', center: '#e6d880', def: 0 },
+  { id: 'chrysanthemum', name: 'Chrysanthemum', cat: ['sunny'], kind: 'sun', petals: 20, c1: '#f4a261', c2: '#ffe0a3', center: '#b55618', def: 0 },
+];
+
+// Rich multi-layered SVG flower illustrations (no emojis!)
+function makeFlowerSVG(f) {
+  const gId = `fg_${f.id}`;
+  const grad = `<defs><radialGradient id="${gId}" cx="35%" cy="30%" r="72%"><stop offset="0%" stop-color="${f.c2}"/><stop offset="100%" stop-color="${f.c1}"/></radialGradient></defs>`;
+  if (f.kind === 'spike') {
+    let buds = '';
+    for (let s = -1; s <= 1; s++) {
+      const bx = 22 + s * 6;
+      buds += `<path d="M22 40Q${22 + s * 3} 28 ${bx} 10" stroke="#4f8248" stroke-width="1.6" fill="none"/>`;
+      for (let i = 0; i < 5; i++) buds += `<ellipse cx="${bx + (i % 2 ? 2.2 : -2.2)}" cy="${10 + i * 4.4}" rx="2.7" ry="2.2" fill="${i % 2 ? f.c1 : f.c2}"/>`;
+    }
+    return `<svg viewBox="0 0 44 44">${buds}</svg>`;
+  }
+  if (f.kind === 'cluster') {
+    const stem = `<path d="M22 40L13 18M22 40L22 12M22 40L31 18M22 40L16 26M22 40L28 26" stroke="#4b7b44" stroke-width="1.4" stroke-linecap="round"/>`;
+    const pts = [[13,17],[22,11],[31,17],[16,24],[28,24],[22,20],[18,14],[26,14],[10,22],[34,22],[22,27]];
+    const blossoms = pts.map(([x,y]) => `<circle cx="${x}" cy="${y}" r="3.9" fill="${f.c1}" opacity="0.96"/><circle cx="${x}" cy="${y}" r="1.4" fill="${f.center}"/>`).join('');
+    return `<svg viewBox="0 0 44 44">${stem}${blossoms}</svg>`;
+  }
+  if (f.kind === 'tulip') {
+    return `<svg viewBox="0 0 44 44">${grad}
+      <path d="M22 28v13" stroke="#4b8a42" stroke-width="2.4" stroke-linecap="round"/>
+      <path d="M22 38c-5-2-9-7-8-12 4 2 7 6 8 12z" fill="#5aa04e"/>
+      <path d="M22 38c5-2 9-7 8-12-4 2-7 6-8 12z" fill="#46853c"/>
+      <path d="M22 31c-6.5-1.5-9.5-9-7.5-19 2.5 2.5 4.8 4 7.5 6.5 2.7-2.5 5-4 7.5-6.5 2 10-1 17.5-7.5 19z" fill="url(#${gId})"/>
+      <path d="M22 30c-3.5-3.2-4.8-10.2-2.2-19 1.6 1.8 2.2 2.4 2.2 2.4s.6-.6 2.2-2.4c2.6 8.8 1.3 15.8-2.2 19z" fill="${f.c2}" opacity="0.58"/>
+    </svg>`;
+  }
+  if (f.kind === 'rose') {
+    let layers = '';
+    for (let i = 0; i < 6; i++) layers += `<ellipse cx="22" cy="14" rx="8.5" ry="9" fill="${f.c1}" transform="rotate(${i * 60} 22 22)"/>`;
+    for (let i = 0; i < 5; i++) layers += `<ellipse cx="22" cy="17" rx="6.5" ry="6.2" fill="url(#${gId})" opacity="0.92" transform="rotate(${i * 72 + 20} 22 22)"/>`;
+    layers += `<circle cx="22" cy="22" r="5.5" fill="${f.center}" opacity="0.88"/><path d="M18.5 22c0-2.5 2-4 3.5-4s3.5 1.5 3.5 3.5-1.5 3-3 3-2.5-1-2.5-2.2" fill="none" stroke="${f.c2}" stroke-width="1.6" stroke-linecap="round"/>`;
+    return `<svg viewBox="0 0 44 44">${grad}<path d="M11 31c2-5 5-7 11-7M33 31c-2-5-5-7-11-7" stroke="#3f7a38" stroke-width="3" fill="none" stroke-linecap="round"/>${layers}</svg>`;
+  }
+  if (f.kind === 'lily') {
+    let ps = '';
+    for (let i = 0; i < 6; i++) {
+      const a = i * 60;
+      ps += `<path d="M22 22C17.5 15 17 8 22 4c5 4 4.5 11 0 18z" fill="${i % 2 ? `url(#${gId})` : f.c1}" transform="rotate(${a} 22 22)"/>`;
+    }
+    let st = '';
+    for (let i = 0; i < 6; i++) {
+      const a = i * 60 + 30;
+      st += `<g transform="rotate(${a} 22 22)"><line x1="22" y1="22" x2="22" y2="12" stroke="#dce67a" stroke-width="1"/><circle cx="22" cy="11.5" r="1.4" fill="${f.center}"/></g>`;
+    }
+    return `<svg viewBox="0 0 44 44">${grad}${ps}${st}<circle cx="22" cy="22" r="2.6" fill="#fff8c4"/></svg>`;
+  }
+  if (f.kind === 'spider') {
+    let ps = '';
+    for (let i = 0; i < 6; i++) {
+      ps += `<path d="M22 22C19.5 14 20 8 22 3c2 5 2.5 11 0 19z" fill="url(#${gId})" transform="rotate(${i * 60} 22 22)"/>`;
+      ps += `<path d="M22 22Q27 12 31 5" stroke="${f.c2}" stroke-width="0.9" fill="none" transform="rotate(${i * 60} 22 22)"/><circle cx="31" cy="5" r="1.2" fill="${f.center}" transform="rotate(${i * 60} 22 22)"/>`;
+    }
+    return `<svg viewBox="0 0 44 44">${grad}${ps}</svg>`;
+  }
+  if (f.kind === 'lotus') {
+    let ps = '';
+    for (let i = 0; i < 7; i++) ps += `<path d="M22 26C16 18 16 10 22 5c6 5 6 13 0 21z" fill="${f.c1}" transform="rotate(${(i - 3) * 24} 22 26)" opacity="0.9"/>`;
+    for (let i = 0; i < 5; i++) ps += `<path d="M22 27C17 19 17 12 22 8c5 4 5 11 0 19z" fill="url(#${gId})" transform="rotate(${(i - 2) * 18} 22 27)"/>`;
+    return `<svg viewBox="0 0 44 44">${grad}${ps}<ellipse cx="22" cy="29" rx="10" ry="3.2" fill="#46853f" opacity="0.8"/></svg>`;
+  }
+  // Sun / Daisy / Round multi-petal blooms
+  let ps = '';
+  const cnt = Math.min(f.petals, 14);
+  const rx = f.kind === 'sun' ? 3.2 : 6.2;
+  const ry = f.kind === 'sun' ? 11.2 : 9.4;
+  for (let i = 0; i < cnt; i++) {
+    ps += `<ellipse cx="22" cy="${22 - ry + 1}" rx="${rx}" ry="${ry}" fill="${i % 2 ? `url(#${gId})` : f.c1}" transform="rotate(${(i * 360 / cnt).toFixed(1)} 22 22)"/>`;
+  }
+  const cr = f.kind === 'sun' ? 7.2 : 4.2;
+  return `<svg viewBox="0 0 44 44">${grad}${ps}<circle cx="22" cy="22" r="${cr}" fill="${f.center}"/>${f.kind === 'sun' ? `<circle cx="22" cy="22" r="${cr - 2.2}" fill="none" stroke="rgba(255,210,100,0.35)" stroke-dasharray="1.5 2"/>` : ''}</svg>`;
+}
+
+// Mini pleated wrap bouquet SVG thumbnail (exact screenshot look!)
+function makeWrapSVG(hex) {
+  const dark = shadeHex(hex, 0.62);
+  const light = shadeHex(hex, 1.15);
+  const mid = shadeHex(hex, 0.88);
+  return `<svg viewBox="0 0 56 56" fill="none">
+    <path d="M12 18L22 46h12L44 18l-8 4-8-6-8 6-8-4z" fill="${dark}" opacity="0.92"/>
+    <path d="M9 17L21 47l7-1-6-27-13-2z" fill="${light}" opacity="0.9"/>
+    <path d="M47 17L35 47l-7-1 6-27 13-2z" fill="${mid}" opacity="0.92"/>
+    <path d="M18 16l10 31 10-31-10 5-10-5z" fill="${hex}" opacity="0.95"/>
+    <path d="M21 37h14v4H21z" fill="rgba(255,255,255,0.22)"/>
+  </svg>`;
+}
+
+// Mini bow SVG thumbnail (exact screenshot look!)
+function makeBowSVG(hex, outlineOnly = false) {
+  if (outlineOnly) {
+    return `<svg viewBox="0 0 48 48" fill="none" stroke="rgba(255,235,244,0.85)" stroke-width="2" stroke-linejoin="round">
+      <path d="M24 22c-6-7-14-7-14-1s8 6 14 1zm0 0c6-7 14-7 14-1s-8 6-14 1z"/>
+      <path d="M22 24l-7 14m11-14l7 14"/><circle cx="24" cy="22" r="2.6"/>
+    </svg>`;
+  }
+  const hi = shadeHex(hex, 1.25);
+  const dk = shadeHex(hex, 0.68);
+  return `<svg viewBox="0 0 48 48" fill="none">
+    <path d="M21 23l-9 15 6-1 5-12z" fill="${dk}"/>
+    <path d="M27 23l9 15-6-1-5-12z" fill="${dk}"/>
+    <path d="M24 22c-6-8-16-8-15-1 1 6 10 6 15 1z" fill="${hex}"/>
+    <path d="M24 22c6-8 16-8 15-1-1 6-10 6-15 1z" fill="${hex}"/>
+    <path d="M21 19c-4-3-8-2-8 1" stroke="${hi}" stroke-width="1.5" stroke-linecap="round" opacity="0.7"/>
+    <path d="M27 19c4-3 8-2 8 1" stroke="${hi}" stroke-width="1.5" stroke-linecap="round" opacity="0.7"/>
+    <circle cx="24" cy="22" r="3.6" fill="${hi}"/>
+  </svg>`;
+}
+
+const WRAP_PRESETS = [
+  { id: 'blush', name: 'Blush Pink', hex: '#e99ab6' },
+  { id: 'snow', name: 'Snow White', hex: '#edecef' },
+  { id: 'kraft', name: 'Warm Kraft', hex: '#cfa676' },
+  { id: 'velvet', name: 'Noir Velvet', hex: '#282428' },
+  { id: 'lavender', name: 'Soft Violet', hex: '#a979d6' },
+];
+const WRAP_SWATCHES = ['#ffc7da', '#f7f5f6', '#ffe4b0', '#c5a1f2', '#a8eed8', '#90cbf8', '#e84c82'];
+
+const RIBBON_PRESETS = [
+  { id: 'rose', name: 'Blush Rose', hex: '#f278a4', outline: false },
+  { id: 'cream', name: 'Silk Cream', hex: '#f3e5c8', outline: false },
+  { id: 'ruby', name: 'Ruby Red', hex: '#cf283c', outline: false },
+  { id: 'violet', name: 'Violet Satin', hex: '#9e6ed6', outline: false },
+  { id: 'minimal', name: 'Ivory Lace', hex: '#f6f2ee', outline: true },
+];
+
 const ARRANGEMENTS = [
-  { id: 'round360', name: 'Round 360' },
+  { id: 'round360', name: 'Round 360°' },
   { id: 'dome', name: 'Classic Dome' },
   { id: 'cascade', name: 'Tall Cascade' },
   { id: 'garden', name: 'Loose Garden' },
@@ -563,31 +1065,7 @@ const FLOWER_TINTS = [
   { id: 'sunset', name: 'Sunset', hex: '#ffab73', mul: [1.08, 0.86, 0.72] },
   { id: 'golden', name: 'Golden', hex: '#ffe27a', mul: [1.06, 0.98, 0.74] },
   { id: 'lavender', name: 'Lavender', hex: '#c8a8ff', mul: [0.92, 0.84, 1.12] },
-  { id: 'mint', name: 'Mint', hex: '#9ff0d0', mul: [0.80, 1.05, 0.96] },
-  { id: 'ruby', name: 'Ruby', hex: '#ff6688', mul: [1.1, 0.72, 0.78] },
   { id: 'ice', name: 'Winter Ice', hex: '#bfe8ff', mul: [0.82, 0.98, 1.15] },
-];
-
-const PAPER_COLORS = [
-  { id: 'cream', name: 'Cream', hex: '#f5dcc8', light: [0.96, 0.86, 0.78], mid: [0.82, 0.68, 0.58], edge: [1.0, 0.94, 0.89] },
-  { id: 'kraft', name: 'Kraft', hex: '#c9a075', light: [0.82, 0.65, 0.46], mid: [0.62, 0.46, 0.30], edge: [0.92, 0.78, 0.60] },
-  { id: 'blush', name: 'Blush', hex: '#f4c2cf', light: [0.96, 0.78, 0.83], mid: [0.80, 0.58, 0.66], edge: [1.0, 0.90, 0.93] },
-  { id: 'sage', name: 'Sage', hex: '#b6cbb2', light: [0.74, 0.82, 0.71], mid: [0.54, 0.64, 0.52], edge: [0.88, 0.93, 0.86] },
-  { id: 'velvet', name: 'Velvet', hex: '#3a2c35', light: [0.28, 0.22, 0.26], mid: [0.16, 0.12, 0.15], edge: [0.44, 0.36, 0.42] },
-  { id: 'burgundy', name: 'Burgundy', hex: '#6e1e2e', light: [0.48, 0.14, 0.22], mid: [0.28, 0.08, 0.12], edge: [0.66, 0.24, 0.34] },
-  { id: 'slate', name: 'Slate Blue', hex: '#5f748c', light: [0.42, 0.52, 0.62], mid: [0.26, 0.34, 0.42], edge: [0.62, 0.72, 0.82] },
-  { id: 'snow', name: 'Snow White', hex: '#f4f4f6', light: [0.95, 0.95, 0.97], mid: [0.78, 0.79, 0.84], edge: [1.0, 1.0, 1.0] },
-];
-
-const RIBBON_COLORS = [
-  { id: 'rose', name: 'Rose', hex: '#f57599', base: [0.96, 0.46, 0.60], deep: [0.72, 0.22, 0.36], high: [1.0, 0.78, 0.84] },
-  { id: 'ruby', name: 'Ruby', hex: '#d91e3a', base: [0.86, 0.12, 0.24], deep: [0.52, 0.05, 0.12], high: [1.0, 0.52, 0.58] },
-  { id: 'gold', name: 'Gold', hex: '#f0b943', base: [0.94, 0.72, 0.24], deep: [0.64, 0.42, 0.08], high: [1.0, 0.92, 0.62] },
-  { id: 'emerald', name: 'Emerald', hex: '#288a5a', base: [0.16, 0.56, 0.36], deep: [0.08, 0.32, 0.20], high: [0.48, 0.84, 0.64] },
-  { id: 'sky', name: 'Sky', hex: '#7cc4fa', base: [0.48, 0.76, 0.98], deep: [0.22, 0.48, 0.74], high: [0.82, 0.94, 1.0] },
-  { id: 'plum', name: 'Plum', hex: '#8e44ad', base: [0.56, 0.26, 0.68], deep: [0.34, 0.12, 0.44], high: [0.82, 0.58, 0.92] },
-  { id: 'ivory', name: 'Ivory', hex: '#f5eee4', base: [0.95, 0.92, 0.88], deep: [0.72, 0.68, 0.62], high: [1.0, 0.99, 0.97] },
-  { id: 'onyx', name: 'Black Satin', hex: '#262226', base: [0.18, 0.16, 0.18], deep: [0.08, 0.07, 0.08], high: [0.38, 0.35, 0.38] },
 ];
 
 const REVEAL_STYLES = [
@@ -598,66 +1076,85 @@ const REVEAL_STYLES = [
   { id: 'glow', name: 'Glow' },
 ];
 const MSG_FONTS = [
+  { id: 'script', name: 'Script', css: '"Snell Roundhand","Apple Chancery","Brush Script MT",Georgia,serif', style: 'normal' },
   { id: 'serif', name: 'Serif', css: 'Georgia,"Times New Roman",serif', style: 'italic' },
   { id: 'sans', name: 'Modern', css: 'system-ui,-apple-system,sans-serif', style: 'normal' },
-  { id: 'script', name: 'Script', css: '"Snell Roundhand","Apple Chancery","Brush Script MT",cursive', style: 'normal' },
   { id: 'mono', name: 'Mono', css: 'ui-monospace,SFMono-Regular,Menlo,monospace', style: 'normal' },
 ];
-const MSG_COLORS = [
-  { id: 'rose', name: 'Soft Rose', hex: '#ffe8ef' },
-  { id: 'white', name: 'Pure White', hex: '#ffffff' },
-  { id: 'gold', name: 'Warm Gold', hex: '#ffe28a' },
-  { id: 'crimson', name: 'Blush Red', hex: '#ff8da1' },
-  { id: 'ice', name: 'Sky Ice', hex: '#c8ecff' },
+const MSG_COLORS = ['#fff5f8', '#ffffff', '#ffe28a', '#ff8da1', '#c8ecff'];
+
+const COLLECTIONS = [
+  { name: 'Rose & Lily Romance', desc: 'Roses, lilies, baby’s breath', counts: { rose: 2, lily: 2, babys: 1, lotus: 1 }, paperHex: '#e99ab6', ribbonHex: '#f278a4', arr: 'round360' },
+  { name: 'Golden Sunshine', desc: 'Sunflowers, daisies, marigold', counts: { sunflower: 2, daisy: 2, marigold: 1, babys: 1 }, paperHex: '#cfa676', ribbonHex: '#f3e5c8', arr: 'dome' },
+  { name: 'Crimson Spider', desc: 'Spider lilies, camellia, rose', counts: { spider: 2, rose: 2, camellia: 1, lily: 1 }, paperHex: '#282428', ribbonHex: '#cf283c', arr: 'cascade' },
+  { name: 'Lavender Dream', desc: 'Lavender, orchid, lotus, sakura', counts: { lavender: 2, orchid: 1, sakura: 2, lotus: 1, babys: 1 }, paperHex: '#a979d6', ribbonHex: '#9e6ed6', arr: 'garden' },
 ];
+
+const OCCASIONS = [
+  { name: 'Merry Christmas', desc: 'Ruby wrap, winter sparkle', message: 'Merry Christmas, my love', paperHex: '#282428', ribbonHex: '#cf283c', tint: 'natural', reveal: 'glow' },
+  { name: 'Happy Birthday', desc: 'Blush pink & warm script', message: 'Happy Birthday to you', paperHex: '#e99ab6', ribbonHex: '#f278a4', tint: 'blush', reveal: 'fade' },
+  { name: 'Anniversary', desc: 'Timeless ivory & soft rose', message: 'Every moment with you', paperHex: '#edecef', ribbonHex: '#cf283c', tint: 'natural', reveal: 'spread' },
+  { name: 'Just Because', desc: 'Soft violet & sweet note', message: 'This is for you', paperHex: '#a979d6', ribbonHex: '#f3e5c8', tint: 'lavender', reveal: 'blur' },
+];
+
+function paperPaletteFromHex(hex) {
+  const base = hexToRgb(hex);
+  const scale = (c, f) => [clamp(c[0] * f), clamp(c[1] * f), clamp(c[2] * f)];
+  return { hex, light: scale(base, 1.15), mid: scale(base, 0.72), edge: scale(base, 1.32) };
+}
+function ribbonPaletteFromHex(hex) {
+  const base = hexToRgb(hex);
+  const scale = (c, f) => [clamp(c[0] * f), clamp(c[1] * f), clamp(c[2] * f)];
+  return { hex, base, deep: scale(base, 0.62), high: scale(base, 1.34) };
+}
 
 const state = {
   counts: Object.fromEntries(FLOWER_TYPES.map(f => [f.id, f.def])),
   arrangement: 'round360',
   tint: FLOWER_TINTS[0],
-  paper: PAPER_COLORS[0],
-  ribbon: RIBBON_COLORS[0],
+  paperHex: WRAP_PRESETS[0].hex,
+  ribbonHex: RIBBON_PRESETS[0].hex,
   reveal: 'fade',
-  msgFont: 'serif',
-  msgColor: MSG_COLORS[0].hex,
+  msgFont: 'script',
+  msgColor: MSG_COLORS[0],
+  activeCat: 'all',
+  autoSpin: false,
 };
 
 function getArrangementSlot(i, total) {
   const mode = state.arrangement;
   if (mode === 'round360') {
-    // Full 360-degree spherical dome so the BACK side is equally lush!
     const t = (i + 0.5) / Math.max(1, total);
-    const phi = Math.acos(1 - 0.82 * t);
+    const phi = Math.acos(1 - 0.80 * t);
     const th = i * GOLDEN_ANGLE + 0.25;
-    const rad = 0.62 + 0.24 * Math.sin(phi);
+    const rad = 0.58 + 0.24 * Math.sin(phi);
     const x = rad * Math.sin(phi) * Math.cos(th);
-    const y = 0.22 + rad * Math.cos(phi) * 0.78;
+    const y = 0.26 + rad * Math.cos(phi) * 0.76;
     const z = rad * Math.sin(phi) * Math.sin(th) * 0.88;
-    return { p: [x, y, z], a: norm([x * 0.85, (y - 0.08) * 0.65, z * 0.85 + 0.18]), s: 0.92 };
+    return { p: [x, y, z], a: norm([x * 0.85, (y - 0.12) * 0.65, z * 0.85 + 0.22]), s: 0.94 };
   }
   if (mode === 'cascade') {
     const t = i / Math.max(1, total - 1);
     const ang = i * GOLDEN_ANGLE;
-    const spread = 0.24 + 0.55 * t;
+    const spread = 0.24 + 0.52 * t;
     const x = Math.cos(ang) * spread * 0.92;
-    const y = 0.95 - t * 1.18;
+    const y = 0.98 - t * 1.12;
     const z = Math.sin(ang) * spread * 0.65 + (t < 0.35 ? 0 : 0.14);
     return { p: [x, y, z], a: norm([x * 0.7, 0.22 - t * 0.35, z * 0.6 + 0.72]), s: 0.92 };
   }
   if (mode === 'garden') {
     const ang = i * GOLDEN_ANGLE;
-    const rad = 0.22 + 0.68 * Math.sqrt((i + 0.5) / Math.max(1, total));
-    const x = Math.cos(ang) * rad * 1.05;
-    const y = 0.16 + Math.cos(i * 1.7) * 0.34 + (1 - rad) * 0.45;
+    const rad = 0.22 + 0.66 * Math.sqrt((i + 0.5) / Math.max(1, total));
+    const x = Math.cos(ang) * rad * 1.02;
+    const y = 0.20 + Math.cos(i * 1.7) * 0.32 + (1 - rad) * 0.44;
     const z = Math.sin(ang) * rad * 0.78;
     return { p: [x, y, z], a: norm([x * 0.75, 0.28 + Math.sin(i) * 0.2, z * 0.75 + 0.38]), s: 0.92 };
   }
-  // Classic Dome (lush front + filled back)
-  const phi = (i / Math.max(1, total)) * Math.PI * 0.68;
+  const phi = (i / Math.max(1, total)) * Math.PI * 0.66;
   const th = i * GOLDEN_ANGLE;
-  const rad = 0.35 + 0.52 * Math.sin(phi);
-  const x = Math.sin(th) * rad * 0.98;
-  const y = 0.18 + Math.cos(phi) * 0.74;
+  const rad = 0.34 + 0.50 * Math.sin(phi);
+  const x = Math.sin(th) * rad * 0.96;
+  const y = 0.24 + Math.cos(phi) * 0.72;
   const z = Math.cos(th) * rad * 0.76;
   return { p: [x, y, z], a: norm([x * 0.7, (y - 0.1) * 0.45, z * 0.75 + 0.28]), s: 0.94 };
 }
@@ -706,7 +1203,7 @@ function drawPetal(fr, o, colFn, nPts, nHair, hairCol) {
   for (let i = 0; i < nPts; i++) {
     const u = Math.pow(rand(), 0.86), v = rnd(-1, 1);
     const W = fr.pt(S.pos(u, v)), c = tintCol(colFn(u, v));
-    const sh = (0.72 + 0.36 * smooth(0, 0.35, u)) * rnd(0.84, 1.15);
+    const sh = (0.74 + 0.36 * smooth(0, 0.35, u)) * rnd(0.84, 1.15);
     put(PTS, W, [Math.min(1, c[0] * sh), Math.min(1, c[1] * sh), Math.min(1, c[2] * sh)], [0, 0, 0], rand(), 0);
   }
   for (let i = 0; i < nHair; i++) {
@@ -725,7 +1222,7 @@ function addStem(a, ctrl, b, rad, nPts = 650) {
     const c = [0, 1, 2].map(q => m * m * a[q] + 2 * m * t * ctrl[q] + t * t * b[q]);
     const n = [Math.cos(th), 0, Math.sin(th)];
     const sh = (0.3 + 0.72 * Math.max(0, n[0] * LIGHT[0] + Math.abs(n[2]) * LIGHT[2])) * rnd(0.84, 1.15);
-    put(PTS, [c[0] + n[0] * rad, c[1], c[2] + n[2] * rad], [0.2 * sh, 0.44 * sh, 0.14 * sh], [0, 0, 0], rand(), 0);
+    put(PTS, [c[0] + n[0] * rad, c[1], c[2] + n[2] * rad], [0.2 * sh, 0.46 * sh, 0.15 * sh], [0, 0, 0], rand(), 0);
   }
 }
 
@@ -741,7 +1238,7 @@ function addFlower(f, center, axis, scale) {
     const np = Math.min(f.petals, 18);
     for (let i = 0; i < np; i++) {
       drawPetal(fr, { r0: R * 0.58, z0: 0, L: R * rnd(1.05, 1.25), W: R * 0.24, az: base + i * TAU / np, phi0: 1.28, a1: 0.16, a2: 0.04, tw: rnd(-0.15, 0.15), bend: 0, k: 0.2, ruf: 0.08, fr: 10, ph: rand() * 6 },
-        u => mix3(c2, c1, smooth(0.1, 0.8, u)), 140, 5, c1);
+        u => mix3(c2, c1, smooth(0.1, 0.8, u)), 145, 5, c1);
     }
   } else if (f.kind === 'spider') {
     const L = 0.40 * scale;
@@ -756,7 +1253,7 @@ function addFlower(f, center, axis, scale) {
     const L = 0.48 * scale;
     for (let k = 0; k < 2; k++) for (let i = 0; i < 3; i++) {
       drawPetal(fr, { L, W: L * (k ? 0.23 : 0.18), az: base + i * TAU / 3 + (k ? TAU / 6 : 0), phi0: 0.78, a1: 1.05, a2: 1.35, tw: rnd(-0.4, 0.4), bend: 0, k: 0.28, ruf: 0.16, fr: 14, ph: rand() * 6 },
-        (u, v) => mix3(c1, c2, smooth(0.35, 0.95, Math.abs(v))), 360, 14, c2);
+        (u, v) => mix3(c1, c2, smooth(0.35, 0.95, Math.abs(v))), 370, 14, c2);
     }
     for (let i = 0; i < 6; i++) {
       const a = base + i * TAU / 6, sl = L * 0.6;
@@ -768,7 +1265,7 @@ function addFlower(f, center, axis, scale) {
       const cnt = 5 + ring * 2, L = R * (0.62 + ring * 0.22), p0 = 0.22 + ring * 0.24;
       for (let i = 0; i < cnt; i++) {
         drawPetal(fr, { r0: R * (0.07 + ring * 0.11), z0: -ring * 0.02, L, W: L * 0.48, az: base + i * TAU / cnt + ring * 0.4, phi0: p0, a1: 0.65, a2: 0.38, tw: 0.14, bend: 0, k: 0.45, ruf: 0.12, fr: 10, ph: rand() * 6, shape: 0.55, taper: 0.58 },
-          u => mix3(c1, c2, smooth(0.15, 0.95, u)), 135, 5, c2);
+          u => mix3(c1, c2, smooth(0.15, 0.95, u)), 140, 5, c2);
       }
     }
   } else if (f.kind === 'tulip') {
@@ -803,7 +1300,6 @@ function addFlower(f, center, axis, scale) {
       }
     }
   } else {
-    // Round 4-6 petal flowers (sakura, hibiscus, daffodil, poppy, jasmine)
     const L = 0.36 * scale;
     for (let i = 0; i < f.petals; i++) {
       drawPetal(fr, { r0: 0.03, z0: 0, L, W: L * 0.42, az: base + i * TAU / f.petals, phi0: 1.15, a1: 0.22, a2: 0, tw: 0, bend: 0, k: 0.24, ruf: 0.08, fr: 8, ph: 0 },
@@ -816,64 +1312,70 @@ function addFlower(f, center, axis, scale) {
   }
 }
 
+const WRAP_Y_TOP = -0.22;
+const WRAP_Y_BOT = -1.96;
+
 function addWrappingAndRibbon() {
-  const yTop = -0.32, yBot = -2.08;
-  const P = state.paper, RB = state.ribbon;
-  // Full 360° pleated paper cone (balanced front & back)
-  for (let i = 0; i < 19000; i++) {
+  const P = paperPaletteFromHex(state.paperHex);
+  const RB = ribbonPaletteFromHex(state.ribbonHex);
+
+  // Full 360° sheer pleated wrapping paper cone (sits cleanly on the glowing pedestal!)
+  for (let i = 0; i < 20000; i++) {
     const u = rand(), th = rnd(0, TAU);
-    const pleat = 0.06 * Math.sin(th * 6 + u * 2.0) + 0.04 * Math.sin(th * 3 - 0.5);
-    const r = (0.14 + 0.88 * Math.pow(u, 0.92)) * (1 + pleat);
-    const backLift = Math.max(0, -Math.sin(th)) * 0.34 * u;
-    const y = yBot + (yTop - yBot) * u + backLift;
-    const x = r * Math.cos(th), z = r * Math.sin(th) * 0.72 - 0.04;
+    const pleat = 0.065 * Math.sin(th * 6 + u * 2.0) + 0.04 * Math.sin(th * 3 - 0.5);
+    const waist = 0.24 + 0.94 * Math.pow(u, 0.95);
+    const r = (u < 0.28 ? 0.24 + (0.28 - u) * 0.55 : waist) * (1 + pleat);
+    const backLift = Math.max(0, -Math.sin(th)) * 0.36 * u;
+    const y = WRAP_Y_BOT + (WRAP_Y_TOP - WRAP_Y_BOT) * u + backLift;
+    const x = r * Math.cos(th), z = r * Math.sin(th) * 0.74;
     let c = mix3(P.mid, P.light, smooth(0.05, 0.85, u));
-    if (u > 0.92) c = mix3(c, P.edge, 0.8);
+    if (u > 0.93) c = mix3(c, P.edge, 0.85);
     const diff = Math.max(0, Math.cos(th) * LIGHT[0] + Math.sin(th) * LIGHT[2]);
-    const sh = (0.40 + 0.68 * diff) * rnd(0.86, 1.12);
+    const sh = (0.42 + 0.68 * diff) * rnd(0.86, 1.12);
     put(PTS, [x, y, z], [Math.min(1, c[0] * sh), Math.min(1, c[1] * sh), Math.min(1, c[2] * sh)], [0, 0, 0], rand(), 0);
   }
-  // Ribbon band OUTSIDE the cone at every angle
-  const yRib = -1.28;
+  // Ribbon band OUTSIDE the cone waist
+  const yRib = -1.46;
   for (let i = 0; i < 6500; i++) {
-    const th = rnd(0, TAU), dy = rnd(-0.078, 0.078);
-    const uRib = clamp((yRib + dy - yBot) / (yTop - yBot), 0, 1);
-    const pleat = 0.06 * Math.sin(th * 6 + uRib * 2.0) + 0.04 * Math.sin(th * 3 - 0.5);
-    const r = (0.14 + 0.88 * Math.pow(uRib, 0.92)) * (1 + pleat) + 0.048;
-    put(PTS, [r * Math.cos(th), yRib + dy, r * Math.sin(th) * 0.72 - 0.04], mix3(RB.deep, RB.base, 0.5 + 0.5 * Math.cos(dy * 18)), [0, 0, 0], rand(), 0);
+    const th = rnd(0, TAU), dy = rnd(-0.072, 0.072);
+    const uRib = clamp((yRib + dy - WRAP_Y_BOT) / (WRAP_Y_TOP - WRAP_Y_BOT), 0, 1);
+    const pleat = 0.065 * Math.sin(th * 6 + uRib * 2.0) + 0.04 * Math.sin(th * 3 - 0.5);
+    const rBase = uRib < 0.28 ? 0.24 + (0.28 - uRib) * 0.55 : 0.24 + 0.94 * Math.pow(uRib, 0.95);
+    const r = rBase * (1 + pleat) + 0.052;
+    put(PTS, [r * Math.cos(th), yRib + dy, r * Math.sin(th) * 0.74], mix3(RB.deep, RB.base, 0.5 + 0.5 * Math.cos(dy * 20)), [0, 0, 0], rand(), 0);
   }
-  // Front bow (outside)
-  const zFront = 0.42;
+  // Front satin bow (cleanly outside)
+  const zFront = 0.34;
   for (const side of [-1, 1]) {
-    for (let i = 0; i < 2000; i++) {
-      const a = rand() * Math.PI, w = rnd(-0.055, 0.055);
-      put(PTS, [side * (0.04 + 0.34 * Math.sin(a)), yRib + 0.04 + 0.16 * Math.sin(a * 2) * 0.4 + w * Math.cos(a), zFront + 0.14 * Math.sin(a)], mix3(RB.base, RB.high, Math.sin(a) * 0.75), [0, 0, 0], rand(), 0);
+    for (let i = 0; i < 2200; i++) {
+      const a = rand() * Math.PI, w = rnd(-0.058, 0.058);
+      put(PTS, [side * (0.04 + 0.36 * Math.sin(a)), yRib + 0.04 + 0.16 * Math.sin(a * 2) * 0.4 + w * Math.cos(a), zFront + 0.14 * Math.sin(a)], mix3(RB.base, RB.high, Math.sin(a) * 0.75), [0, 0, 0], rand(), 0);
     }
-    for (let i = 0; i < 1400; i++) {
-      const t = rand(), w = rnd(-0.048, 0.048);
-      put(PTS, [side * (0.05 + 0.22 * t + 0.04 * Math.sin(t * 6)) + w, yRib - 0.04 - 0.52 * t, zFront - 0.02 + 0.04 * t + 0.03 * Math.sin(t * 8)], mix3(RB.deep, RB.base, 0.35 + 0.55 * (1 - t)), [0, 0, 0], rand(), 0);
+    for (let i = 0; i < 1500; i++) {
+      const t = rand(), w = rnd(-0.052, 0.052);
+      put(PTS, [side * (0.05 + 0.24 * t + 0.04 * Math.sin(t * 6)) + w, yRib - 0.04 - 0.46 * t, zFront - 0.02 + 0.04 * t + 0.03 * Math.sin(t * 8)], mix3(RB.deep, RB.base, 0.35 + 0.55 * (1 - t)), [0, 0, 0], rand(), 0);
     }
   }
-  for (let i = 0; i < 1000; i++) {
-    const a = rnd(0, TAU), r = rnd(0, 0.072);
-    put(PTS, [r * Math.cos(a), yRib + r * Math.sin(a) * 0.85, zFront + 0.03 + rnd(-0.015, 0.04)], RB.high, [0, 0, 0], rand(), 0);
+  for (let i = 0; i < 1100; i++) {
+    const a = rnd(0, TAU), r = rnd(0, 0.074);
+    put(PTS, [r * Math.cos(a), yRib + r * Math.sin(a) * 0.85, zFront + 0.04 + rnd(-0.015, 0.04)], RB.high, [0, 0, 0], rand(), 0);
   }
 }
 
 function buildSparkles() {
   SPK_PTS = []; SPK_HAIR = [];
-  for (let i = 0; i < 650; i++) {
+  for (let i = 0; i < 520; i++) {
     const p = [rnd(-4.8, 4.8), rnd(-3.4, 3.4), rnd(-0.8, 0.8)];
-    const r = rand(), c = r < 0.33 ? [1, 0.9, 0.94] : r < 0.66 ? [1, 0.88, 0.25] : [1, 0.58, 0.56];
-    const d = [rnd(-0.04, 0.04), rnd(0.02, 0.08), rnd(-0.04, 0.04)], seed = rand();
+    const r = rand(), c = r < 0.4 ? [1, 0.82, 0.92] : r < 0.72 ? [1, 0.92, 0.65] : [1, 0.62, 0.78];
+    const d = [rnd(-0.03, 0.03), rnd(0.01, 0.06), rnd(-0.03, 0.03)], seed = rand();
     put(SPK_PTS, p, c, d, seed, 0);
-    if (i % 4 === 0) { put(SPK_HAIR, p, c, d, seed, 0); put(SPK_HAIR, p, [1, 1, 0.96], d, seed, 1); }
+    if (i % 5 === 0) { put(SPK_HAIR, p, c, d, seed, 0); put(SPK_HAIR, p, [1, 0.95, 0.98], d, seed, 1); }
   }
 }
 
 const VS = `
 attribute vec3 aPos, aCol, aVec; attribute vec2 aSF;
-uniform mat3 uR; uniform float uT, uF, uAsp, uPs, uAlpha, uBias, uHair;
+uniform mat3 uR; uniform float uT, uF, uAsp, uPs, uAlpha, uBias, uHair, uYShift;
 varying vec4 vC;
 vec3 flow(vec3 p, float t){
   return vec3(
@@ -884,16 +1386,16 @@ vec3 flow(vec3 p, float t){
 void main(){
   float s = aSF.x, tip = aSF.y;
   vec3 p = aPos;
-  p += 0.028 * flow(p, uT);
-  p += 0.008 * flow(p*3.7 + 4.0, uT*1.9);
-  p += 0.003 * vec3(sin(uT*2.3 + s*90.0), cos(uT*2.9 + s*70.0), sin(uT*1.7 + s*50.0));
+  p += 0.024 * flow(p, uT);
+  p += 0.007 * flow(p*3.7 + 4.0, uT*1.9);
+  p += 0.0025 * vec3(sin(uT*2.3 + s*90.0), cos(uT*2.9 + s*70.0), sin(uT*1.7 + s*50.0));
   vec3 hv = aVec * uHair * (0.7 + 0.5*sin(uT*1.4 + s*40.0));
-  hv += length(aVec) * 0.4 * vec3(sin(uT*2.1 + s*61.0), cos(uT*1.7 + s*47.0), sin(uT*1.3 + s*29.0));
+  hv += length(aVec) * 0.35 * vec3(sin(uT*2.1 + s*61.0), cos(uT*1.7 + s*47.0), sin(uT*1.3 + s*29.0));
   p += tip * hv;
   vec3 q = uR * p;
-  float w = 6.2 - q.z;
-  gl_Position = vec4(q.x*uF/uAsp, (q.y + 0.58)*uF, (-q.z*0.15 - uBias)*w, w);
-  gl_PointSize = uPs * 6.0 / w;
+  float w = 6.5 - q.z;
+  gl_Position = vec4(q.x*uF/uAsp, (q.y + uYShift)*uF, (-q.z*0.15 - uBias)*w, w);
+  gl_PointSize = uPs * 6.5 / w;
   vC = vec4(aCol, uAlpha * (1.0 - 0.45*tip));
 }`;
 const FS = `precision mediump float; varying vec4 vC; void main(){ gl_FragColor = vC; }`;
@@ -902,7 +1404,7 @@ const prog = gl.createProgram();
 gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
 gl.linkProgram(prog); gl.useProgram(prog);
 const loc = {}; for (const n of ['aPos', 'aCol', 'aVec', 'aSF']) loc[n] = gl.getAttribLocation(prog, n);
-const U = {}; for (const n of ['uR', 'uT', 'uF', 'uAsp', 'uPs', 'uAlpha', 'uBias', 'uHair']) U[n] = gl.getUniformLocation(prog, n);
+const U = {}; for (const n of ['uR', 'uT', 'uF', 'uAsp', 'uPs', 'uAlpha', 'uBias', 'uHair', 'uYShift']) U[n] = gl.getUniformLocation(prog, n);
 
 function makeBuf(arr) { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW); return { b, n: arr.length / 11 }; }
 let B = {};
@@ -919,24 +1421,39 @@ function rebuild() {
     }
     round++;
   }
-  document.getElementById('cartCount').textContent = `${items.length} stem${items.length === 1 ? '' : 's'}`;
+  const stemText = `${items.length} stem${items.length === 1 ? '' : 's'}`;
+  document.getElementById('cartCount').textContent = stemText;
+  document.getElementById('topBadge').textContent = items.length;
+  document.getElementById('detailStems').textContent = stemText;
 
-  const tie = [0, -1.28, -0.04], root = [0, -2.30, -0.04];
+  const detailList = document.getElementById('detailList');
+  detailList.innerHTML = '';
+  for (const f of FLOWER_TYPES) {
+    const n = state.counts[f.id] || 0;
+    if (!n) continue;
+    const row = document.createElement('div');
+    row.className = 'detail-item';
+    row.innerHTML = `<span>${f.name}</span><strong>&times; ${n}</strong>`;
+    detailList.appendChild(row);
+  }
+  if (!items.length) detailList.innerHTML = '<div class="detail-item" style="opacity:.6">No flowers selected yet</div>';
+
+  const tie = [0, -1.46, 0], root = [0, WRAP_Y_BOT + 0.08, 0];
   items.forEach((f, i) => {
     const slot = getArrangementSlot(i, items.length);
     const scale = slot.s * (items.length > 14 ? 0.80 : items.length > 9 ? 0.90 : 1.0);
-    addStem([slot.p[0], slot.p[1] - 0.1, slot.p[2]], tie, [root[0] + rnd(-0.14, 0.14), root[1], root[2]], 0.02, 650);
+    addStem([slot.p[0], slot.p[1] - 0.1, slot.p[2]], tie, [root[0] + rnd(-0.1, 0.1), root[1], root[2]], 0.02, 620);
     addFlower(f, slot.p, slot.a, scale);
   });
 
-  // Full 360° lush foliage collar around front, sides, and back
-  const leafCol = () => mix3([0.1, 0.27, 0.08], [0.32, 0.54, 0.18], rand());
+  // Full 360° lush foliage collar
+  const leafCol = () => mix3([0.1, 0.28, 0.08], [0.34, 0.56, 0.18], rand());
   for (let i = 0; i < 6; i++) {
     const a = i * TAU / 6;
-    const x = Math.cos(a) * 0.58, z = Math.sin(a) * 0.48 - 0.04;
-    drawPetal(frame([x, -0.24, z], [x * 1.1, 0.68, z * 1.1]),
-      { L: 0.92, W: 0.22, az: a, phi0: 1.0, a1: 0.35, a2: 0.1, tw: rnd(-0.18, 0.18), bend: 0, k: 0.38, ruf: 0.06, fr: 8, ph: i },
-      leafCol, 1100, 26, [0.45, 0.62, 0.28]);
+    const x = Math.cos(a) * 0.56, z = Math.sin(a) * 0.46;
+    drawPetal(frame([x, -0.18, z], [x * 1.1, 0.68, z * 1.1]),
+      { L: 0.9, W: 0.22, az: a, phi0: 1.0, a1: 0.35, a2: 0.1, tw: rnd(-0.18, 0.18), bend: 0, k: 0.38, ruf: 0.06, fr: 8, ph: i },
+      leafCol, 1050, 24, [0.45, 0.62, 0.28]);
   }
 
   addWrappingAndRibbon();
@@ -954,7 +1471,7 @@ function bind(o) {
   gl.enableVertexAttribArray(loc.aSF); gl.vertexAttribPointer(loc.aSF, 2, gl.FLOAT, false, S, 36);
 }
 
-// Build UI
+// ---------- BUILD UI ----------
 const flowerList = document.getElementById('flowerList');
 const cardEls = {}, countEls = {};
 function syncCardUI() {
@@ -967,10 +1484,9 @@ function syncCardUI() {
 for (const f of FLOWER_TYPES) {
   const card = document.createElement('div');
   card.className = 'f-card';
-  card.dataset.name = f.name.toLowerCase();
   card.innerHTML = `<div class="f-preview">${makeFlowerSVG(f)}</div>
-    <div class="f-name">${f.name}</div>
-    <div class="qty"><button data-d="-1">&minus;</button><span>0</span><button data-d="1">+</button></div>`;
+    <div class="f-name" title="${f.name}">${f.name}</div>
+    <div class="qty"><button type="button" data-d="-1">&minus;</button><span>0</span><button type="button" data-d="1">+</button></div>`;
   const span = card.querySelector('.qty span');
   cardEls[f.id] = card; countEls[f.id] = span;
   card.querySelectorAll('button').forEach(btn => {
@@ -982,137 +1498,263 @@ for (const f of FLOWER_TYPES) {
   flowerList.appendChild(card);
 }
 
-document.getElementById('flowerSearch').addEventListener('input', e => {
-  const q = e.target.value.trim().toLowerCase();
-  for (const f of FLOWER_TYPES) cardEls[f.id].style.display = f.name.toLowerCase().includes(q) ? '' : 'none';
+function filterFlowers() {
+  const q = document.getElementById('flowerSearch').value.trim().toLowerCase();
+  for (const f of FLOWER_TYPES) {
+    const matchText = !q || f.name.toLowerCase().includes(q);
+    const matchCat = state.activeCat === 'all' || f.cat.includes(state.activeCat);
+    cardEls[f.id].style.display = (matchText && matchCat) ? '' : 'none';
+  }
+}
+document.getElementById('flowerSearch').addEventListener('input', filterFlowers);
+document.querySelectorAll('.cat-pill[data-cat]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.cat-pill[data-cat]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.activeCat = btn.dataset.cat;
+    filterFlowers();
+  });
+});
+document.getElementById('catMoreBtn').addEventListener('click', () => {
+  document.getElementById('catMoreWrap').classList.toggle('open');
 });
 
-const arrGrid = document.getElementById('arrGrid');
+// Sync Wrap thumbnails (both right panel AND bottom center strip!)
+const wrapBtnsRight = [], wrapBtnsBottom = [], paperSwatchBtns = [];
+function syncPaperUI() {
+  [...wrapBtnsRight, ...wrapBtnsBottom].forEach(b => b.classList.toggle('active', b.dataset.hex.toLowerCase() === state.paperHex.toLowerCase()));
+  paperSwatchBtns.forEach(b => b.classList.toggle('active', b.dataset.hex.toLowerCase() === state.paperHex.toLowerCase()));
+}
+function setPaperHex(hex) { state.paperHex = hex; syncPaperUI(); rebuild(); }
+
+const checkSVG = `<span class="chk"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.5"><polyline points="20 6 9 17 4 12"/></svg></span>`;
+for (const w of WRAP_PRESETS) {
+  for (const [hostId, bucket] of [['wrapStyleGrid', wrapBtnsRight], ['bottomWrapStrip', wrapBtnsBottom]]) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'mini-card'; b.dataset.hex = w.hex; b.title = w.name;
+    b.innerHTML = makeWrapSVG(w.hex) + checkSVG;
+    b.addEventListener('click', () => setPaperHex(w.hex));
+    document.getElementById(hostId).appendChild(b);
+    bucket.push(b);
+  }
+}
+const paperSwatchHost = document.getElementById('paperSwatches');
+for (const hex of WRAP_SWATCHES) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'swatch'; b.style.background = hex; b.dataset.hex = hex;
+  b.addEventListener('click', () => setPaperHex(hex));
+  paperSwatchHost.appendChild(b); paperSwatchBtns.push(b);
+}
+const wrapWheel = document.createElement('label');
+wrapWheel.className = 'color-wheel'; wrapWheel.title = 'Custom wrap color';
+wrapWheel.innerHTML = `<input type="color" id="customWrapColor" value="${state.paperHex}">`;
+paperSwatchHost.appendChild(wrapWheel);
+wrapWheel.querySelector('input').addEventListener('input', e => setPaperHex(e.target.value));
+
+// Ribbon mini cards + custom color picker
+const ribBtns = [];
+function syncRibbonUI() {
+  ribBtns.forEach(b => b.classList.toggle('active', b.dataset.hex.toLowerCase() === state.ribbonHex.toLowerCase()));
+  const dot = document.getElementById('ribDot');
+  if (dot) dot.style.background = state.ribbonHex;
+}
+function setRibbonHex(hex) { state.ribbonHex = hex; syncRibbonUI(); rebuild(); }
+
+const ribHost = document.getElementById('ribbonGrid');
+for (const r of RIBBON_PRESETS) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'mini-card'; b.dataset.hex = r.hex; b.title = r.name;
+  b.innerHTML = makeBowSVG(r.hex, r.outline) + checkSVG;
+  b.addEventListener('click', () => setRibbonHex(r.hex));
+  ribHost.appendChild(b); ribBtns.push(b);
+}
+const ribPicker = document.createElement('label');
+ribPicker.className = 'rib-extra'; ribPicker.title = 'Custom ribbon color';
+ribPicker.innerHTML = `<span class="rib-dot" id="ribDot" style="background:${state.ribbonHex}"></span><input type="color" value="${state.ribbonHex}">`;
+ribHost.appendChild(ribPicker);
+ribPicker.querySelector('input').addEventListener('input', e => setRibbonHex(e.target.value));
+
+// Right panel tab switcher
+document.querySelectorAll('.r-tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.r-tab').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.r-pane').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById(`pane-${btn.dataset.pane}`).classList.add('active');
+  });
+});
+
+// Arrangement buttons + center chevrons
 const arrBtns = [];
+const arrGrid = document.getElementById('arrGrid');
+function syncArrUI() { arrBtns.forEach(b => b.classList.toggle('active', b.dataset.id === state.arrangement)); }
 for (const a of ARRANGEMENTS) {
   const b = document.createElement('button');
-  b.className = 'arr-btn' + (a.id === state.arrangement ? ' active' : '');
-  b.textContent = a.name; b.dataset.id = a.id;
-  b.addEventListener('click', () => {
-    arrBtns.forEach(x => x.classList.remove('active'));
-    b.classList.add('active');
-    state.arrangement = a.id; rebuild();
-  });
+  b.type = 'button'; b.className = 'arr-btn'; b.textContent = a.name; b.dataset.id = a.id;
+  b.addEventListener('click', () => { state.arrangement = a.id; syncArrUI(); rebuild(); });
   arrGrid.appendChild(b); arrBtns.push(b);
 }
+function cycleArrangement(dir) {
+  const idx = ARRANGEMENTS.findIndex(a => a.id === state.arrangement);
+  state.arrangement = ARRANGEMENTS[(idx + dir + ARRANGEMENTS.length) % ARRANGEMENTS.length].id;
+  syncArrUI(); rebuild();
+}
+document.getElementById('prevArr').addEventListener('click', () => cycleArrangement(-1));
+document.getElementById('nextArr').addEventListener('click', () => cycleArrangement(1));
 
-function renderSwatches(id, list, current, onPick) {
-  const el = document.getElementById(id);
-  const btns = [];
+// Message options
+function makePillRow(elId, list, currentId, onPick) {
+  const el = document.getElementById(elId), btns = [];
   list.forEach(item => {
     const b = document.createElement('button');
-    b.className = 'swatch' + (item === current ? ' active' : '');
-    b.style.background = item.hex; b.title = item.name; b.dataset.id = item.id;
+    b.type = 'button'; b.className = 'opt-pill' + (item.id === currentId ? ' active' : '');
+    b.textContent = item.name; b.dataset.id = item.id;
     b.addEventListener('click', () => {
       btns.forEach(x => x.classList.remove('active'));
       b.classList.add('active');
-      onPick(item); rebuild();
+      onPick(item); playMessageReveal();
     });
     el.appendChild(b); btns.push(b);
   });
   return btns;
 }
-renderSwatches('flowerTintSwatches', FLOWER_TINTS, state.tint, v => state.tint = v);
-renderSwatches('paperSwatches', PAPER_COLORS, state.paper, v => state.paper = v);
-renderSwatches('ribbonSwatches', RIBBON_COLORS, state.ribbon, v => state.ribbon = v);
+const revealBtns = makePillRow('revealOpts', REVEAL_STYLES, state.reveal, v => state.reveal = v.id);
+const fontBtns = makePillRow('fontOpts', MSG_FONTS, state.msgFont, v => state.msgFont = v.id);
 
+const msgColorHost = document.getElementById('msgColorSwatches');
+const msgColorBtns = [];
+MSG_COLORS.forEach((hex, idx) => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'swatch' + (idx === 0 ? ' active' : ''); b.style.background = hex;
+  b.addEventListener('click', () => {
+    msgColorBtns.forEach(x => x.classList.remove('active')); b.classList.add('active');
+    state.msgColor = hex; updateMessageUI();
+  });
+  msgColorHost.appendChild(b); msgColorBtns.push(b);
+});
+
+const tintHost = document.getElementById('flowerTintSwatches');
+const tintBtns = [];
+FLOWER_TINTS.forEach((tn, idx) => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'swatch' + (idx === 0 ? ' active' : ''); b.style.background = tn.hex; b.title = tn.name;
+  b.addEventListener('click', () => {
+    tintBtns.forEach(x => x.classList.remove('active')); b.classList.add('active');
+    state.tint = tn; rebuild();
+  });
+  tintHost.appendChild(b); tintBtns.push(b);
+});
+
+function syncMessageOptionUI() {
+  revealBtns.forEach(b => b.classList.toggle('active', b.dataset.id === state.reveal));
+  fontBtns.forEach(b => b.classList.toggle('active', b.dataset.id === state.msgFont));
+  msgColorBtns.forEach((b, i) => b.classList.toggle('active', MSG_COLORS[i].toLowerCase() === state.msgColor.toLowerCase()));
+  tintBtns.forEach((b, i) => b.classList.toggle('active', FLOWER_TINTS[i].id === state.tint.id));
+}
 const toInput = document.getElementById('toInput');
 const fromInput = document.getElementById('fromInput');
 const msgInput = document.getElementById('msgInput');
+const msgBox = document.getElementById('msgBox');
 const msgEl = document.getElementById('msgText');
 let typeTimer = null;
 
 function playMessageReveal() {
   const txt = msgInput.value || 'This is for you';
   const font = MSG_FONTS.find(f => f.id === state.msgFont) || MSG_FONTS[0];
-  msgEl.style.fontFamily = font.css;
-  msgEl.style.fontStyle = font.style;
-  msgEl.style.color = state.msgColor;
+  msgEl.style.fontFamily = font.css; msgEl.style.fontStyle = font.style; msgEl.style.color = state.msgColor;
   msgEl.className = '';
   if (typeTimer) { clearInterval(typeTimer); typeTimer = null; }
   void msgEl.offsetWidth;
   if (state.reveal === 'type') {
-    msgEl.textContent = '';
-    let idx = 0;
+    msgEl.textContent = ''; let idx = 0;
     typeTimer = setInterval(() => {
-      idx++;
-      msgEl.textContent = txt.slice(0, idx);
+      idx++; msgEl.textContent = txt.slice(0, idx);
       if (idx >= txt.length) { clearInterval(typeTimer); typeTimer = null; }
-    }, 52);
-  } else {
-    msgEl.textContent = txt;
-    msgEl.classList.add(`rev-${state.reveal}`);
-  }
+    }, 50);
+  } else { msgEl.textContent = txt; msgEl.classList.add(`rev-${state.reveal}`); }
 }
 
 function updateMessageUI() {
   const txt = msgInput.value || 'This is for you';
+  document.getElementById('charCount').textContent = `${msgInput.value.length}/80`;
   const font = MSG_FONTS.find(f => f.id === state.msgFont) || MSG_FONTS[0];
-  msgEl.style.fontFamily = font.css;
-  msgEl.style.fontStyle = font.style;
-  msgEl.style.color = state.msgColor;
+  msgEl.style.fontFamily = font.css; msgEl.style.fontStyle = font.style; msgEl.style.color = state.msgColor;
   if (!typeTimer) msgEl.textContent = txt;
   const to = toInput.value.trim(), fr = fromInput.value.trim();
-  const parts = [];
-  if (to) parts.push(`For ${to}`);
-  if (fr) parts.push(`From ${fr}`);
-  document.getElementById('msgMeta').textContent = parts.join(' \u00b7 ');
+  const metaParts = [];
+  if (to) metaParts.push(`For ${to}`);
+  if (fr) metaParts.push(`From ${fr}`);
+  document.getElementById('msgMeta').textContent = metaParts.join(' \u00b7 ') || 'For someone special';
 }
 toInput.addEventListener('input', updateMessageUI);
 fromInput.addEventListener('input', updateMessageUI);
 msgInput.addEventListener('input', updateMessageUI);
+document.getElementById('msgSeal').addEventListener('click', () => { msgBox.classList.remove('sealed'); playMessageReveal(); });
+document.getElementById('btnReplayMsg').addEventListener('click', () => { msgBox.classList.add('sealed'); });
 
-function makePillRow(elId, list, currentId, onPick) {
-  const el = document.getElementById(elId);
-  const btns = [];
-  list.forEach(item => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'opt-pill' + (item.id === currentId ? ' active' : '');
-    b.textContent = item.name;
-    b.addEventListener('click', () => {
-      btns.forEach(x => x.classList.remove('active'));
-      b.classList.add('active');
-      onPick(item);
-      playMessageReveal();
-    });
-    el.appendChild(b);
-    btns.push(b);
+// Collections & Occasions modals
+const colGrid = document.getElementById('collectionsGrid');
+COLLECTIONS.forEach(c => {
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.className = 'preset-card';
+  btn.innerHTML = `<strong>${c.name}</strong><span>${c.desc}</span>`;
+  btn.addEventListener('click', () => {
+    for (const f of FLOWER_TYPES) state.counts[f.id] = c.counts[f.id] || 0;
+    state.paperHex = c.paperHex; state.ribbonHex = c.ribbonHex; state.arrangement = c.arr;
+    syncCardUI(); syncPaperUI(); syncRibbonUI(); syncArrUI(); rebuild();
+    document.getElementById('collectionsModal').classList.remove('open');
   });
-}
-makePillRow('revealOpts', REVEAL_STYLES, state.reveal, v => state.reveal = v.id);
-makePillRow('fontOpts', MSG_FONTS, state.msgFont, v => state.msgFont = v.id);
-renderSwatches('msgColorSwatches', MSG_COLORS, MSG_COLORS[0], v => { state.msgColor = v.hex; playMessageReveal(); });
-const msgBox = document.getElementById('msgBox');
-const msgSeal = document.getElementById('msgSeal');
-msgSeal.addEventListener('click', () => {
-  msgBox.classList.remove('sealed');
-  playMessageReveal();
+  colGrid.appendChild(btn);
 });
-document.getElementById('btnReplayMsg').addEventListener('click', () => {
-  msgBox.classList.add('sealed');
+const occGrid = document.getElementById('occasionsGrid');
+OCCASIONS.forEach(o => {
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.className = 'preset-card';
+  btn.innerHTML = `<strong>${o.name}</strong><span>${o.desc}</span>`;
+  btn.addEventListener('click', () => {
+    msgInput.value = o.message; state.paperHex = o.paperHex; state.ribbonHex = o.ribbonHex;
+    state.tint = FLOWER_TINTS.find(x => x.id === o.tint) || FLOWER_TINTS[0];
+    state.reveal = o.reveal;
+    syncPaperUI(); syncRibbonUI(); syncMessageOptionUI(); updateMessageUI(); playMessageReveal(); rebuild();
+    document.getElementById('occasionsModal').classList.remove('open');
+  });
+  occGrid.appendChild(btn);
 });
 
+document.querySelectorAll('[data-close]').forEach(b => b.addEventListener('click', () => document.getElementById(b.dataset.close).classList.remove('open')));
+document.querySelectorAll('.modal-bg').forEach(m => m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); }));
+
+// Header & Stage tool actions
+function surpriseMix() {
+  for (const f of FLOWER_TYPES) state.counts[f.id] = Math.random() < 0.25 ? 1 + (Math.random() * 2 | 0) : 0;
+  syncCardUI(); rebuild();
+}
+document.getElementById('btnRandom').addEventListener('click', surpriseMix);
+document.getElementById('btnSparkleMix').addEventListener('click', surpriseMix);
+document.getElementById('topHeartBtn').addEventListener('click', surpriseMix);
 document.getElementById('btnClear').addEventListener('click', () => {
-  for (const f of FLOWER_TYPES) state.counts[f.id] = 0;
-  syncCardUI(); rebuild();
+  for (const f of FLOWER_TYPES) state.counts[f.id] = 0; syncCardUI(); rebuild();
 });
-document.getElementById('btnRandom').addEventListener('click', () => {
-  for (const f of FLOWER_TYPES) state.counts[f.id] = Math.random() < 0.28 ? 1 + (Math.random() * 2 | 0) : 0;
-  syncCardUI(); rebuild();
+document.getElementById('navCustomize').addEventListener('click', () => document.body.classList.remove('ui-hidden'));
+document.getElementById('navCollections').addEventListener('click', () => document.getElementById('collectionsModal').classList.add('open'));
+document.getElementById('navOccasions').addEventListener('click', () => document.getElementById('occasionsModal').classList.add('open'));
+document.getElementById('navGiftCards').addEventListener('click', () => document.getElementById('btnShare').click());
+document.getElementById('topSearchBtn').addEventListener('click', () => {
+  document.body.classList.remove('ui-hidden');
+  if (innerWidth <= 920) setMobTab('left');
+  document.getElementById('flowerSearch').focus();
 });
-document.getElementById('topHideUI').addEventListener('click', () => {
-  const h = document.body.classList.toggle('ui-hidden');
-  document.getElementById('toggleUI').textContent = h ? 'Show UI' : 'Hide UI';
+document.getElementById('topCartBtn').addEventListener('click', () => {
+  document.body.classList.remove('ui-hidden');
+  if (innerWidth <= 920) setMobTab('right');
+  document.querySelector('.r-tab[data-pane="details"]').click();
 });
-document.getElementById('toggleUI').addEventListener('click', e => {
-  const h = document.body.classList.toggle('ui-hidden');
-  e.target.textContent = h ? 'Show UI' : 'Hide UI';
+function togglePreview() { document.body.classList.toggle('ui-hidden'); }
+document.getElementById('topPreviewBtn').addEventListener('click', togglePreview);
+document.getElementById('btnFullscreen').addEventListener('click', togglePreview);
+document.getElementById('btnAutoSpin').addEventListener('click', e => {
+  state.autoSpin = !state.autoSpin;
+  e.currentTarget.classList.toggle('active', state.autoSpin);
 });
 
 // Mobile tabs
@@ -1130,30 +1772,48 @@ tabView.addEventListener('click', () => setMobTab('view'));
 tabFlowers.addEventListener('click', () => setMobTab('left'));
 tabStyle.addEventListener('click', () => setMobTab('right'));
 
-// Gift Link (works with server.py SQLite AND falls back to stateless URL hash for Vercel!)
+// Save PNG Download
+document.getElementById('btnDownload').addEventListener('click', () => {
+  const out = document.createElement('canvas');
+  out.width = cv.width; out.height = cv.height;
+  const ctx = out.getContext('2d');
+  const g = ctx.createRadialGradient(out.width * 0.5, out.height * 0.42, out.width * 0.04, out.width * 0.5, out.height * 0.5, out.width * 0.65);
+  g.addColorStop(0, '#2b1328'); g.addColorStop(0.55, '#120812'); g.addColorStop(1, '#060307');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, out.width, out.height);
+  ctx.drawImage(cv, 0, 0);
+
+  const msg = (msgInput.value || 'This is for you').trim();
+  const to = toInput.value.trim(), fr = fromInput.value.trim();
+  const meta = [to ? `For ${to}` : '', fr ? `From ${fr}` : ''].filter(Boolean).join(' \u00b7 ');
+  const s = Math.max(1, out.height / 720);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = state.msgColor;
+  ctx.shadowColor = 'rgba(240,120,170,0.55)'; ctx.shadowBlur = 18 * s;
+  ctx.font = `italic ${Math.round(36 * s)}px Georgia, "Times New Roman", serif`;
+  ctx.fillText(msg, out.width / 2, out.height - (meta ? 66 : 44) * s);
+  if (meta) {
+    ctx.shadowBlur = 6 * s; ctx.fillStyle = 'rgba(255,224,235,0.8)';
+    ctx.font = `${Math.round(12 * s)}px system-ui, -apple-system, sans-serif`;
+    ctx.fillText(meta.toUpperCase(), out.width / 2, out.height - 38 * s);
+  }
+  const a = document.createElement('a'); a.download = 'bloomgift-bouquet.png'; a.href = out.toDataURL('image/png'); a.click();
+});
+
+// Share Gift Link (Upstash Redis + stateless ?b= fallback)
 const shareModal = document.getElementById('shareModal');
 const shareLink = document.getElementById('shareLink');
 let lastGiftUrl = '';
 document.getElementById('btnShare').addEventListener('click', async e => {
-  const btn = e.currentTarget;
-  btn.disabled = true;
+  const btn = e.currentTarget; btn.disabled = true;
   const payload = {
-    counts: state.counts,
-    arrangement: state.arrangement,
-    tint: state.tint.id,
-    paper: state.paper.id,
-    ribbon: state.ribbon.id,
-    reveal: state.reveal,
-    msgFont: state.msgFont,
-    msgColor: state.msgColor,
-    to: toInput.value.trim(),
-    from: fromInput.value.trim(),
+    counts: state.counts, arrangement: state.arrangement, tint: state.tint.id,
+    paperHex: state.paperHex, ribbonHex: state.ribbonHex,
+    reveal: state.reveal, msgFont: state.msgFont, msgColor: state.msgColor,
+    to: toInput.value.trim(), from: fromInput.value.trim(),
     message: msgInput.value.trim() || 'This is for you',
   };
   try {
-    const res = await fetch('/api/bouquets', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
-    });
+    const res = await fetch('/api/bouquets', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
     if (!res.ok) throw new Error('API unavailable');
     const data = await res.json();
     lastGiftUrl = location.origin + data.url;
@@ -1163,9 +1823,7 @@ document.getElementById('btnShare').addEventListener('click', async e => {
   } finally {
     shareLink.value = lastGiftUrl;
     const shareText = `${payload.message} — open your 3D bouquet gift:`;
-    const encUrl = encodeURIComponent(lastGiftUrl);
-    const encText = encodeURIComponent(shareText);
-    const encBoth = encodeURIComponent(`${shareText} ${lastGiftUrl}`);
+    const encUrl = encodeURIComponent(lastGiftUrl), encText = encodeURIComponent(shareText), encBoth = encodeURIComponent(`${shareText} ${lastGiftUrl}`);
     document.getElementById('shareWA').href = `https://wa.me/?text=${encBoth}`;
     document.getElementById('shareFB').href = `https://www.facebook.com/sharer/sharer.php?u=${encUrl}`;
     document.getElementById('shareX').href = `https://twitter.com/intent/tweet?text=${encText}&url=${encUrl}`;
@@ -1177,52 +1835,47 @@ document.getElementById('btnShare').addEventListener('click', async e => {
     btn.disabled = false;
   }
 });
-document.getElementById('shareNative').addEventListener('click', async () => {
-  if (!lastGiftUrl) return;
-  if (navigator.share) {
-    try { await navigator.share({ title: 'A 3D Bouquet For You', text: msgInput.value || 'This is for you', url: lastGiftUrl }); } catch {}
-  } else {
-    navigator.clipboard?.writeText(lastGiftUrl);
-    shareLink.select();
-  }
-});
 document.getElementById('copyBtn').addEventListener('click', () => {
-  navigator.clipboard?.writeText(shareLink.value);
-  shareLink.select();
+  navigator.clipboard?.writeText(shareLink.value); shareLink.select();
   document.getElementById('copyBtn').textContent = 'Copied';
   setTimeout(() => document.getElementById('copyBtn').textContent = 'Copy', 1500);
 });
+document.getElementById('shareNative').addEventListener('click', async () => {
+  if (!lastGiftUrl) return;
+  if (navigator.share) { try { await navigator.share({ title: 'A 3D Bouquet For You', text: msgInput.value || 'This is for you', url: lastGiftUrl }); } catch {} }
+  else { navigator.clipboard?.writeText(lastGiftUrl); shareLink.select(); }
+});
 document.getElementById('previewGift').addEventListener('click', () => { if (lastGiftUrl) location.href = lastGiftUrl; });
-document.getElementById('closeModal').addEventListener('click', () => shareModal.classList.remove('open'));
-
-function applyGiftData(data) {
-  if (!data) return;
-  if (data.counts) {
-    for (const f of FLOWER_TYPES) state.counts[f.id] = clamp(Number(data.counts[f.id] || 0), 0, 5);
-  }
-  if (data.arrangement) state.arrangement = data.arrangement;
-  if (data.reveal) state.reveal = data.reveal;
-  if (data.msgFont) state.msgFont = data.msgFont;
-  if (data.msgColor) state.msgColor = data.msgColor;
-  state.tint = FLOWER_TINTS.find(x => x.id === data.tint) || FLOWER_TINTS[0];
-  state.paper = PAPER_COLORS.find(x => x.id === data.paper) || PAPER_COLORS[0];
-  state.ribbon = RIBBON_COLORS.find(x => x.id === data.ribbon) || RIBBON_COLORS[0];
-  toInput.value = data.to || '';
-  fromInput.value = data.from || '';
-  msgInput.value = data.message || 'This is for you';
-  syncCardUI(); updateMessageUI(); rebuild();
-  msgBox.classList.add('sealed');
-}
 
 function showGiftNotFound() {
   document.getElementById('notFoundOverlay').classList.add('open');
   document.body.classList.add('ui-hidden', 'gift-mode');
 }
-
+function applyGiftData(data) {
+  if (!data) return;
+  if (data.counts) for (const f of FLOWER_TYPES) state.counts[f.id] = clamp(Number(data.counts[f.id] || 0), 0, 5);
+  if (data.arrangement) state.arrangement = data.arrangement;
+  if (data.paperHex) state.paperHex = data.paperHex;
+  else if (data.paper) {
+    const oldP = { cream: '#f5dcc8', kraft: '#c9a075', blush: '#f4c2cf', sage: '#b6cbb2', velvet: '#282428', burgundy: '#6e1e2e', slate: '#5f748c', snow: '#edecef' };
+    if (oldP[data.paper]) state.paperHex = oldP[data.paper];
+  }
+  if (data.ribbonHex) state.ribbonHex = data.ribbonHex;
+  else if (data.ribbon) {
+    const oldR = { rose: '#f278a4', ruby: '#cf283c', gold: '#f0b943', emerald: '#288a5a', sky: '#7cc4fa', plum: '#9e6ed6', ivory: '#f3e5c8', onyx: '#262226' };
+    if (oldR[data.ribbon]) state.ribbonHex = oldR[data.ribbon];
+  }
+  if (data.reveal) state.reveal = data.reveal;
+  if (data.msgFont) state.msgFont = data.msgFont;
+  if (data.msgColor) state.msgColor = data.msgColor;
+  state.tint = FLOWER_TINTS.find(x => x.id === data.tint) || FLOWER_TINTS[0];
+  toInput.value = data.to || ''; fromInput.value = data.from || ''; msgInput.value = data.message || 'This is for you';
+  syncCardUI(); syncPaperUI(); syncRibbonUI(); syncArrUI(); syncMessageOptionUI(); updateMessageUI(); rebuild();
+  msgBox.classList.add('sealed');
+}
 async function loadGiftIfPresent() {
   const params = new URLSearchParams(location.search);
-  const giftId = params.get('gift');
-  const b64 = params.get('b');
+  const giftId = params.get('gift'), b64 = params.get('b');
   if (!giftId && !b64) return;
   document.body.classList.add('ui-hidden', 'gift-mode');
   if (b64) {
@@ -1230,9 +1883,7 @@ async function loadGiftIfPresent() {
       const parsed = JSON.parse(decodeURIComponent(escape(atob(b64))));
       if (!parsed || typeof parsed !== 'object' || !parsed.counts) { showGiftNotFound(); return; }
       applyGiftData(parsed);
-    } catch (e) {
-      showGiftNotFound();
-    }
+    } catch { showGiftNotFound(); }
     return;
   }
   if (!/^[A-Za-z0-9_-]{4,32}$/.test(giftId)) { showGiftNotFound(); return; }
@@ -1242,11 +1893,10 @@ async function loadGiftIfPresent() {
     const json = await res.json();
     if (!json || !json.data || typeof json.data !== 'object') { showGiftNotFound(); return; }
     applyGiftData(json.data);
-  } catch (e) {
-    showGiftNotFound();
-  }
+  } catch { showGiftNotFound(); }
 }
 
+// Viewport & 360° + Pinch-to-Zoom Camera
 let W, H, DPR;
 function resize() {
   DPR = Math.min(window.devicePixelRatio || 1, 2);
@@ -1255,83 +1905,36 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 
-let yaw = 0, targetYaw = 0, pitch = 0, targetPitch = 0;
-let paused = false, t = 0, last = performance.now(), zoom = 1.0, targetZoom = 1.0;
-const zoomReadout = document.getElementById('zoomReadout');
-const setZoom = z => { targetZoom = clamp(z, 0.55, 2.8); };
+let yaw = 0, targetYaw = 0, pitch = 0, targetPitch = 0, paused = false, t = 0, last = performance.now();
+let zoom = 1.0, targetZoom = 1.0;
+const setZoom = z => { targetZoom = clamp(z, 0.6, 2.6); };
 
-// Multi-touch pointer tracking: 1 finger drags 360°, 2 fingers pinch-zoom
-const pointers = new Map();
-let pinchDist = null;
-function getPinchDist() {
+const pointers = new Map(); let pinchDist = null;
+const getPinchDist = () => {
   const pts = Array.from(pointers.values());
-  if (pts.length < 2) return null;
-  return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
-}
+  return pts.length < 2 ? null : Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+};
 cv.addEventListener('pointerdown', e => {
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   cv.setPointerCapture(e.pointerId);
   if (pointers.size === 2) pinchDist = getPinchDist();
 });
 cv.addEventListener('pointermove', e => {
-  const prev = pointers.get(e.pointerId);
-  if (!prev) return;
+  const prev = pointers.get(e.pointerId); if (!prev) return;
   const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pointers.size === 2) {
-    const d = getPinchDist();
-    if (pinchDist && d) setZoom(targetZoom * (d / pinchDist));
-    pinchDist = d;
+    const d = getPinchDist(); if (pinchDist && d) setZoom(targetZoom * (d / pinchDist)); pinchDist = d;
   } else if (pointers.size === 1) {
-    targetYaw += dx * 0.008;
-    targetPitch = clamp(targetPitch + dy * 0.006, -1.25, 1.25);
+    targetYaw += dx * 0.008; targetPitch = clamp(targetPitch + dy * 0.006, -1.25, 1.25);
   }
 });
-function endPointer(e) {
-  pointers.delete(e.pointerId);
-  pinchDist = pointers.size === 2 ? getPinchDist() : null;
-}
-cv.addEventListener('pointerup', endPointer);
-cv.addEventListener('pointercancel', endPointer);
-
-document.getElementById('btnDownload').addEventListener('click', () => {
-  const out = document.createElement('canvas');
-  out.width = cv.width;
-  out.height = cv.height;
-  const ctx = out.getContext('2d');
-  ctx.fillStyle = '#000';
-  ctx.fillRect(0, 0, out.width, out.height);
-  ctx.drawImage(cv, 0, 0);
-
-  const msg = (msgInput.value || 'This is for you').trim();
-  const to = toInput.value.trim(), fr = fromInput.value.trim();
-  const meta = [to ? `For ${to}` : '', fr ? `From ${fr}` : ''].filter(Boolean).join(' \u00b7 ');
-  const s = Math.max(1, out.height / 720);
-
-  ctx.textAlign = 'center';
-  ctx.fillStyle = 'rgba(255,244,246,0.95)';
-  ctx.shadowColor = 'rgba(255,140,170,0.45)';
-  ctx.shadowBlur = 18 * s;
-  ctx.font = `italic ${Math.round(34 * s)}px Georgia, "Times New Roman", serif`;
-  ctx.fillText(msg, out.width / 2, out.height - (meta ? 68 : 48) * s);
-
-  if (meta) {
-    ctx.shadowBlur = 6 * s;
-    ctx.fillStyle = 'rgba(255,222,232,0.82)';
-    ctx.font = `${Math.round(13 * s)}px system-ui, -apple-system, sans-serif`;
-    ctx.fillText(meta.toUpperCase(), out.width / 2, out.height - 40 * s);
-  }
-
-  const a = document.createElement('a');
-  a.download = 'bloomgift-bouquet.png';
-  a.href = out.toDataURL('image/png');
-  a.click();
-});
-
+const endPointer = e => { pointers.delete(e.pointerId); pinchDist = pointers.size === 2 ? getPinchDist() : null; };
+cv.addEventListener('pointerup', endPointer); cv.addEventListener('pointercancel', endPointer);
 cv.addEventListener('wheel', e => { e.preventDefault(); setZoom(targetZoom * Math.exp(-e.deltaY * 0.0012)); }, { passive: false });
 document.getElementById('zoomIn').addEventListener('click', () => setZoom(targetZoom * 1.2));
 document.getElementById('zoomOut').addEventListener('click', () => setZoom(targetZoom / 1.2));
-document.getElementById('zoomReset').addEventListener('click', () => { setZoom(1.0); targetYaw = 0; targetPitch = 0; });
+document.getElementById('btnResetView').addEventListener('click', () => { setZoom(1.0); targetYaw = 0; targetPitch = 0; });
 addEventListener('keydown', e => {
   if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
   if (e.key === ' ') { paused = !paused; e.preventDefault(); }
@@ -1340,34 +1943,51 @@ addEventListener('keydown', e => {
   else if (e.key === '0') { setZoom(1.0); targetYaw = 0; targetPitch = 0; }
 });
 
-syncCardUI(); updateMessageUI(); playMessageReveal(); rebuild(); loadGiftIfPresent();
+const pedestalEl = document.getElementById('pedestal');
+syncCardUI(); syncPaperUI(); syncRibbonUI(); syncArrUI(); updateMessageUI(); rebuild(); loadGiftIfPresent();
 
 function frameLoop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!paused) t += dt;
+  if (state.autoSpin && pointers.size === 0) targetYaw += dt * 0.45;
   yaw += (targetYaw - yaw) * 0.1; pitch += (targetPitch - pitch) * 0.1; zoom += (targetZoom - zoom) * 0.1;
-  if (zoomReadout) zoomReadout.textContent = `${Math.round(zoom * 100)}%`;
-  const ay = Math.sin(t * 0.23) * 0.07 + yaw, ax = Math.sin(t * 0.17 + 1) * 0.03 + pitch;
+  const ay = Math.sin(t * 0.23) * 0.06 + yaw, ax = Math.sin(t * 0.17 + 1) * 0.025 + pitch;
   const cy = Math.cos(ay), sy = Math.sin(ay), cx = Math.cos(ax), sx = Math.sin(ax);
   const R = [cy, sx * sy, -cx * sy, 0, cx, sx, sy, -sx * cy, cx * cy];
   const I = [1, 0, 0, 0, 1, 0, 0, 0, 1];
-  const asp = cv.width / cv.height, baseF = Math.min(6 / 2.55, 6 * asp / 2.2);
-  const basePs = Math.max(1.6, Math.min(cv.height, cv.width * 1.2) / 900 * 2.5);
+  const asp = cv.width / cv.height;
+  const isGift = document.body.classList.contains('gift-mode');
+  const yShift = isGift ? 0.62 : 0.72;
+  const baseF = Math.min(6.5 / (isGift ? 2.55 : 2.95), 6.5 * asp / 2.65);
+  const basePs = Math.max(1.7, Math.min(cv.height, cv.width * 1.1) / 900 * 2.5);
 
-  gl.depthMask(true); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  // Mathematically lock glowing circular pedestal right beneath the wrapping cone base
+  const pBaseY = WRAP_Y_BOT;
+  const qBaseY = cx * pBaseY;
+  const wBase = 6.5 - (-sx * pBaseY);
+  const ndcY = ((qBaseY + yShift) * (baseF * zoom)) / wBase;
+  const topPct = (1 - ndcY) * 50;
+  pedestalEl.style.top = `${topPct}%`;
+  pedestalEl.style.width = `${Math.round(Math.min(430, Math.max(190, Math.min(W, H) * 0.42 * zoom)))}px`;
+  pedestalEl.style.opacity = (Math.abs(pitch) > 0.85 || topPct > 82) ? '0' : '1';
+
+  gl.depthMask(true);
+  gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
   gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
-  gl.uniform1f(U.uT, t); gl.uniform1f(U.uAsp, asp); gl.uniform1f(U.uHair, 1.0 + 0.45 * Math.sin(t * 0.55));
+  gl.uniform1f(U.uT, t); gl.uniform1f(U.uAsp, asp); gl.uniform1f(U.uHair, 1.0 + 0.42 * Math.sin(t * 0.55));
 
-  gl.uniformMatrix3fv(U.uR, false, I); gl.uniform1f(U.uF, baseF); gl.uniform1f(U.uPs, basePs);
+  // Fixed edge-to-edge background sparkles
+  gl.uniformMatrix3fv(U.uR, false, I); gl.uniform1f(U.uF, Math.min(6.5 / 2.4, 6.5 * asp / 2.4)); gl.uniform1f(U.uYShift, 0); gl.uniform1f(U.uPs, basePs * 0.85);
   gl.disable(gl.BLEND); gl.depthMask(true); gl.uniform1f(U.uAlpha, 1); gl.uniform1f(U.uBias, 0);
   bind(B.spkPts); gl.drawArrays(gl.POINTS, 0, B.spkPts.n);
-  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
-  gl.uniform1f(U.uAlpha, 0.7); gl.uniform1f(U.uBias, 0.004);
+  gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+  gl.uniform1f(U.uAlpha, 0.55); gl.uniform1f(U.uBias, 0.004);
   bind(B.spkHair); gl.drawArrays(gl.LINES, 0, B.spkHair.n);
 
-  gl.uniformMatrix3fv(U.uR, false, R); gl.uniform1f(U.uF, baseF * zoom); gl.uniform1f(U.uPs, basePs * (0.75 + 0.25 * zoom));
+  // 360° rotatable & zoomable bouquet
+  gl.uniformMatrix3fv(U.uR, false, R); gl.uniform1f(U.uF, baseF * zoom); gl.uniform1f(U.uYShift, yShift); gl.uniform1f(U.uPs, basePs * (0.78 + 0.22 * zoom));
   gl.disable(gl.BLEND); gl.depthMask(true); gl.uniform1f(U.uAlpha, 1); gl.uniform1f(U.uBias, 0);
   bind(B.pts); gl.drawArrays(gl.POINTS, 0, B.pts.n);
-  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+  gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
   gl.uniform1f(U.uAlpha, 0.7); gl.uniform1f(U.uBias, 0.004);
   bind(B.hair); gl.drawArrays(gl.LINES, 0, B.hair.n);
   requestAnimationFrame(frameLoop);
