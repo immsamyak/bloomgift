@@ -133,9 +133,30 @@
 
   .msg{
     position:fixed;left:0;right:0;bottom:68px;text-align:center;pointer-events:none;
-    color:rgba(255,244,246,0.96);z-index:2;padding:0 24px;
+    color:rgba(255,244,246,0.96);z-index:4;padding:0 24px;
     font-family:Georgia,"Times New Roman",serif;
     text-shadow:0 2px 28px rgba(255,130,170,0.48),0 0 12px rgba(0,0,0,0.9);
+  }
+  .msg-wrap{position:relative;display:inline-flex;flex-direction:column;align-items:center;min-width:220px}
+  .msg-content{transition:opacity 0.55s ease,transform 0.55s ease,filter 0.55s ease}
+  .msg.sealed .msg-content{opacity:0;filter:blur(10px);transform:scale(0.94);pointer-events:none}
+  .msg-seal{
+    position:absolute;inset:-8px -18px;display:flex;align-items:center;justify-content:center;gap:10px;
+    border-radius:999px;pointer-events:auto;cursor:pointer;
+    background:linear-gradient(135deg,rgba(32,16,26,0.92),rgba(18,10,16,0.95));
+    border:1px solid rgba(255,190,210,0.42);
+    box-shadow:0 10px 30px rgba(0,0,0,0.65),0 0 24px rgba(242,107,145,0.22),inset 0 1px 0 rgba(255,235,240,0.2);
+    backdrop-filter:blur(12px);color:#ffeaf0;font-family:system-ui,-apple-system,sans-serif;
+    font-size:12px;letter-spacing:0.14em;text-transform:uppercase;
+    transition:opacity 0.4s ease,transform 0.4s ease,box-shadow 0.2s ease;
+  }
+  .msg-seal:hover{transform:scale(1.04);box-shadow:0 12px 34px rgba(0,0,0,0.7),0 0 32px rgba(242,107,145,0.42)}
+  .msg:not(.sealed) .msg-seal{opacity:0;transform:scale(1.08);pointer-events:none}
+  .seal-wax{
+    width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(circle at 35% 30%,#ff6b8f,#b5173e);
+    box-shadow:0 2px 8px rgba(181,23,62,0.6),inset 0 1px 2px rgba(255,210,220,0.5);
+    flex:none;
   }
   .msg h1{margin:0;font-size:clamp(1.5rem,3.6vw,2.65rem);font-weight:400;line-height:1.15;letter-spacing:0.04em}
   .msg .meta{margin:6px 0 0;font-size:11px;letter-spacing:0.22em;text-transform:uppercase;color:rgba(255,222,232,0.8);font-family:system-ui,-apple-system,sans-serif}
@@ -317,9 +338,19 @@
   </button>
 </aside>
 
-<div class="msg">
-  <h1 id="msgText">This is for you</h1>
-  <div class="meta" id="msgMeta"></div>
+<div class="msg" id="msgBox">
+  <div class="msg-wrap">
+    <div class="msg-content">
+      <h1 id="msgText">This is for you</h1>
+      <div class="meta" id="msgMeta"></div>
+    </div>
+    <button class="msg-seal" id="msgSeal" type="button" aria-label="Tap to reveal message">
+      <span class="seal-wax">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" style="color:#ffe8ef"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+      </span>
+      Tap to reveal message
+    </button>
+  </div>
 </div>
 <div class="hint">Drag 360&deg; &middot; Scroll to zoom &middot; Space to pause</div>
 <div class="bottom-bar">
@@ -1003,7 +1034,15 @@ function makePillRow(elId, list, currentId, onPick) {
 makePillRow('revealOpts', REVEAL_STYLES, state.reveal, v => state.reveal = v.id);
 makePillRow('fontOpts', MSG_FONTS, state.msgFont, v => state.msgFont = v.id);
 renderSwatches('msgColorSwatches', MSG_COLORS, MSG_COLORS[0], v => { state.msgColor = v.hex; playMessageReveal(); });
-document.getElementById('btnReplayMsg').addEventListener('click', playMessageReveal);
+const msgBox = document.getElementById('msgBox');
+const msgSeal = document.getElementById('msgSeal');
+msgSeal.addEventListener('click', () => {
+  msgBox.classList.remove('sealed');
+  playMessageReveal();
+});
+document.getElementById('btnReplayMsg').addEventListener('click', () => {
+  msgBox.classList.add('sealed');
+});
 
 document.getElementById('btnClear').addEventListener('click', () => {
   for (const f of FLOWER_TYPES) state.counts[f.id] = 0;
@@ -1113,7 +1152,8 @@ function applyGiftData(data) {
   toInput.value = data.to || '';
   fromInput.value = data.from || '';
   msgInput.value = data.message || 'This is for you';
-  syncCardUI(); updateMessageUI(); playMessageReveal(); rebuild();
+  syncCardUI(); updateMessageUI(); rebuild();
+  msgBox.classList.add('sealed');
 }
 
 function showGiftNotFound() {
