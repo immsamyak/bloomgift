@@ -1,5 +1,7 @@
 {
   "rewrites": [
-    { "source": "/", "destination": "/bouquet-maker.html" }
+    { "source": "/", "destination": "/bouquet-maker.html" },
+    { "source": "/christmas", "destination": "/christmas/index.html" },
+    { "source": "/christmas/", "destination": "/christmas/index.html" }
   ]
 }

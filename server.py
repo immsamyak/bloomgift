@@ -19,6 +19,13 @@ def init_db():
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             )
         """)
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS trees (
+                id TEXT PRIMARY KEY,
+                payload TEXT NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
         conn.commit()
 
 
@@ -44,11 +51,11 @@ class BouquetHandler(SimpleHTTPRequestHandler):
 
     def do_POST(self):
         parsed = urlparse(self.path)
-        if parsed.path != "/api/bouquets":
+        if parsed.path not in ("/api/bouquets", "/api/trees"):
             return self._send_json(404, {"error": "Not found"})
         try:
             length = int(self.headers.get("Content-Length", "0"))
-            if length <= 0 or length > 32768:
+            if length <= 0 or length > 65536:
                 return self._send_json(400, {"error": "Invalid payload size"})
             raw = self.rfile.read(length).decode("utf-8")
             payload = json.loads(raw)
@@ -56,24 +63,29 @@ class BouquetHandler(SimpleHTTPRequestHandler):
             return self._send_json(400, {"error": "Invalid JSON"})
 
         bid = secrets.token_urlsafe(6).replace("_", "x").replace("-", "y")
+        table = "trees" if parsed.path == "/api/trees" else "bouquets"
+        url = f"/christmas/index.html?tree={bid}" if table == "trees" else f"/bouquet-maker.html?gift={bid}"
         with sqlite3.connect(DB_PATH) as conn:
-            conn.execute("INSERT INTO bouquets (id, payload) VALUES (?, ?)", (bid, json.dumps(payload)))
+            conn.execute(f"INSERT INTO {table} (id, payload) VALUES (?, ?)", (bid, json.dumps(payload)))
             conn.commit()
-        return self._send_json(201, {"id": bid, "url": f"/bouquet-maker.html?gift={bid}"})
+        return self._send_json(201, {"id": bid, "url": url})
 
     def do_GET(self):
         parsed = urlparse(self.path)
-        if parsed.path.startswith("/api/bouquets/"):
-            bid = parsed.path.split("/api/bouquets/", 1)[1].strip()
-            if not bid:
-                return self._send_json(400, {"error": "Missing id"})
-            with sqlite3.connect(DB_PATH) as conn:
-                row = conn.execute("SELECT payload, created_at FROM bouquets WHERE id = ?", (bid,)).fetchone()
-            if not row:
-                return self._send_json(404, {"error": "Bouquet not found"})
-            return self._send_json(200, {"id": bid, "data": json.loads(row[0]), "created_at": row[1]})
+        for prefix, table in (("/api/bouquets/", "bouquets"), ("/api/trees/", "trees")):
+            if parsed.path.startswith(prefix):
+                bid = parsed.path.split(prefix, 1)[1].strip()
+                if not bid:
+                    return self._send_json(400, {"error": "Missing id"})
+                with sqlite3.connect(DB_PATH) as conn:
+                    row = conn.execute(f"SELECT payload, created_at FROM {table} WHERE id = ?", (bid,)).fetchone()
+                if not row:
+                    return self._send_json(404, {"error": "Not found"})
+                return self._send_json(200, {"id": bid, "data": json.loads(row[0]), "created_at": row[1]})
         if parsed.path == "/":
             self.path = "/bouquet-maker.html"
+        elif parsed.path in ("/christmas", "/christmas/"):
+            self.path = "/christmas/index.html"
         return super().do_GET()
 
 
