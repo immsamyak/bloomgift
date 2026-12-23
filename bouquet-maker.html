@@ -132,13 +132,32 @@
   .gift-btn:active{transform:translateY(0)}
 
   .msg{
-    position:fixed;left:0;right:0;bottom:40px;text-align:center;pointer-events:none;
-    color:rgba(255,244,246,0.96);z-index:2;padding:0 16px;
+    position:fixed;left:0;right:0;bottom:68px;text-align:center;pointer-events:none;
+    color:rgba(255,244,246,0.96);z-index:2;padding:0 24px;
     font-family:Georgia,"Times New Roman",serif;
-    text-shadow:0 2px 28px rgba(255,130,170,0.52),0 0 10px rgba(0,0,0,0.9);
+    text-shadow:0 2px 28px rgba(255,130,170,0.48),0 0 12px rgba(0,0,0,0.9);
   }
-  .msg h1{margin:0;font-size:clamp(1.35rem,3.2vw,2.35rem);font-weight:400;font-style:italic;letter-spacing:0.05em}
-  .msg .meta{margin:5px 0 0;font-size:11px;letter-spacing:0.18em;text-transform:uppercase;color:rgba(255,222,232,0.82);font-family:system-ui,-apple-system,sans-serif}
+  .msg h1{margin:0;font-size:clamp(1.5rem,3.6vw,2.65rem);font-weight:400;line-height:1.15;letter-spacing:0.04em}
+  .msg .meta{margin:6px 0 0;font-size:11px;letter-spacing:0.22em;text-transform:uppercase;color:rgba(255,222,232,0.8);font-family:system-ui,-apple-system,sans-serif}
+
+  /* Message Reveal Animations */
+  .rev-fade{animation:revFade 1.15s cubic-bezier(.22,.61,.36,1) both}
+  .rev-blur{animation:revBlur 1.3s ease both}
+  .rev-spread{animation:revSpread 1.35s cubic-bezier(.22,.61,.36,1) both}
+  .rev-glow{animation:revGlow 2.4s ease-in-out infinite}
+  @keyframes revFade{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:translateY(0)}}
+  @keyframes revBlur{from{opacity:0;filter:blur(14px);transform:scale(0.96)}to{opacity:1;filter:blur(0);transform:scale(1)}}
+  @keyframes revSpread{from{opacity:0;letter-spacing:0.32em}to{opacity:1;letter-spacing:0.04em}}
+  @keyframes revGlow{0%,100%{opacity:0.86;text-shadow:0 2px 22px rgba(255,130,170,0.38)}50%{opacity:1;text-shadow:0 0 38px currentColor,0 2px 28px rgba(255,130,170,0.75)}}
+
+  .opt-row{display:flex;flex-wrap:wrap;gap:5px}
+  .opt-pill{
+    padding:5px 8px;border-radius:999px;border:1px solid rgba(255,220,232,0.16);
+    background:rgba(255,255,255,0.04);color:#f3e5ea;font-size:10.5px;cursor:pointer;
+    transition:all 0.14s ease;
+  }
+  .opt-pill:hover{background:rgba(255,255,255,0.1)}
+  .opt-pill.active{background:rgba(242,107,145,0.28);border-color:rgba(255,180,205,0.7);color:#fff;font-weight:600}
 
   .bottom-bar{
     position:fixed;right:16px;bottom:max(12px,env(safe-area-inset-bottom));z-index:6;display:flex;gap:6px;align-items:center;
@@ -282,6 +301,15 @@
       <input id="fromInput" class="field" maxlength="32" placeholder="From (you)">
     </div>
     <textarea id="msgInput" class="msg-input" maxlength="90">This is for you</textarea>
+  </div>
+  <div class="group">
+    <span class="label">Message Reveal</span>
+    <div class="opt-row" id="revealOpts"></div>
+    <span class="label" style="margin-top:4px">Message Font</span>
+    <div class="opt-row" id="fontOpts"></div>
+    <span class="label" style="margin-top:4px">Message Color</span>
+    <div class="swatches" id="msgColorSwatches"></div>
+    <button class="small-btn" id="btnReplayMsg" type="button" style="margin-top:4px">Replay Reveal</button>
   </div>
   <button class="gift-btn" id="btnShare">
     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-1.5-3-5-3-5-1s3.5 1 5 1zm0 0c1.5-3 5-3 5-1s-3.5 1-5 1z"/></svg>
@@ -477,12 +505,36 @@ const RIBBON_COLORS = [
   { id: 'onyx', name: 'Black Satin', hex: '#262226', base: [0.18, 0.16, 0.18], deep: [0.08, 0.07, 0.08], high: [0.38, 0.35, 0.38] },
 ];
 
+const REVEAL_STYLES = [
+  { id: 'fade', name: 'Fade Up' },
+  { id: 'blur', name: 'Blur In' },
+  { id: 'spread', name: 'Spread' },
+  { id: 'type', name: 'Typewriter' },
+  { id: 'glow', name: 'Glow' },
+];
+const MSG_FONTS = [
+  { id: 'serif', name: 'Serif', css: 'Georgia,"Times New Roman",serif', style: 'italic' },
+  { id: 'sans', name: 'Modern', css: 'system-ui,-apple-system,sans-serif', style: 'normal' },
+  { id: 'script', name: 'Script', css: '"Snell Roundhand","Apple Chancery","Brush Script MT",cursive', style: 'normal' },
+  { id: 'mono', name: 'Mono', css: 'ui-monospace,SFMono-Regular,Menlo,monospace', style: 'normal' },
+];
+const MSG_COLORS = [
+  { id: 'rose', name: 'Soft Rose', hex: '#ffe8ef' },
+  { id: 'white', name: 'Pure White', hex: '#ffffff' },
+  { id: 'gold', name: 'Warm Gold', hex: '#ffe28a' },
+  { id: 'crimson', name: 'Blush Red', hex: '#ff8da1' },
+  { id: 'ice', name: 'Sky Ice', hex: '#c8ecff' },
+];
+
 const state = {
   counts: Object.fromEntries(FLOWER_TYPES.map(f => [f.id, f.def])),
   arrangement: 'round360',
   tint: FLOWER_TINTS[0],
   paper: PAPER_COLORS[0],
   ribbon: RIBBON_COLORS[0],
+  reveal: 'fade',
+  msgFont: 'serif',
+  msgColor: MSG_COLORS[0].hex,
 };
 
 function getArrangementSlot(i, total) {
@@ -755,7 +807,7 @@ void main(){
   p += tip * hv;
   vec3 q = uR * p;
   float w = 6.2 - q.z;
-  gl_Position = vec4(q.x*uF/uAsp, (q.y + 0.24)*uF, (-q.z*0.15 - uBias)*w, w);
+  gl_Position = vec4(q.x*uF/uAsp, (q.y + 0.36)*uF, (-q.z*0.15 - uBias)*w, w);
   gl_PointSize = uPs * 6.0 / w;
   vC = vec4(aCol, uAlpha * (1.0 - 0.45*tip));
 }`;
@@ -887,8 +939,39 @@ renderSwatches('ribbonSwatches', RIBBON_COLORS, state.ribbon, v => state.ribbon 
 const toInput = document.getElementById('toInput');
 const fromInput = document.getElementById('fromInput');
 const msgInput = document.getElementById('msgInput');
+const msgEl = document.getElementById('msgText');
+let typeTimer = null;
+
+function playMessageReveal() {
+  const txt = msgInput.value || 'This is for you';
+  const font = MSG_FONTS.find(f => f.id === state.msgFont) || MSG_FONTS[0];
+  msgEl.style.fontFamily = font.css;
+  msgEl.style.fontStyle = font.style;
+  msgEl.style.color = state.msgColor;
+  msgEl.className = '';
+  if (typeTimer) { clearInterval(typeTimer); typeTimer = null; }
+  void msgEl.offsetWidth;
+  if (state.reveal === 'type') {
+    msgEl.textContent = '';
+    let idx = 0;
+    typeTimer = setInterval(() => {
+      idx++;
+      msgEl.textContent = txt.slice(0, idx);
+      if (idx >= txt.length) { clearInterval(typeTimer); typeTimer = null; }
+    }, 52);
+  } else {
+    msgEl.textContent = txt;
+    msgEl.classList.add(`rev-${state.reveal}`);
+  }
+}
+
 function updateMessageUI() {
-  document.getElementById('msgText').textContent = msgInput.value || 'This is for you';
+  const txt = msgInput.value || 'This is for you';
+  const font = MSG_FONTS.find(f => f.id === state.msgFont) || MSG_FONTS[0];
+  msgEl.style.fontFamily = font.css;
+  msgEl.style.fontStyle = font.style;
+  msgEl.style.color = state.msgColor;
+  if (!typeTimer) msgEl.textContent = txt;
   const to = toInput.value.trim(), fr = fromInput.value.trim();
   const parts = [];
   if (to) parts.push(`For ${to}`);
@@ -898,6 +981,29 @@ function updateMessageUI() {
 toInput.addEventListener('input', updateMessageUI);
 fromInput.addEventListener('input', updateMessageUI);
 msgInput.addEventListener('input', updateMessageUI);
+
+function makePillRow(elId, list, currentId, onPick) {
+  const el = document.getElementById(elId);
+  const btns = [];
+  list.forEach(item => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'opt-pill' + (item.id === currentId ? ' active' : '');
+    b.textContent = item.name;
+    b.addEventListener('click', () => {
+      btns.forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+      onPick(item);
+      playMessageReveal();
+    });
+    el.appendChild(b);
+    btns.push(b);
+  });
+}
+makePillRow('revealOpts', REVEAL_STYLES, state.reveal, v => state.reveal = v.id);
+makePillRow('fontOpts', MSG_FONTS, state.msgFont, v => state.msgFont = v.id);
+renderSwatches('msgColorSwatches', MSG_COLORS, MSG_COLORS[0], v => { state.msgColor = v.hex; playMessageReveal(); });
+document.getElementById('btnReplayMsg').addEventListener('click', playMessageReveal);
 
 document.getElementById('btnClear').addEventListener('click', () => {
   for (const f of FLOWER_TYPES) state.counts[f.id] = 0;
@@ -940,6 +1046,9 @@ document.getElementById('btnShare').addEventListener('click', async e => {
     tint: state.tint.id,
     paper: state.paper.id,
     ribbon: state.ribbon.id,
+    reveal: state.reveal,
+    msgFont: state.msgFont,
+    msgColor: state.msgColor,
     to: toInput.value.trim(),
     from: fromInput.value.trim(),
     message: msgInput.value.trim() || 'This is for you',
@@ -995,13 +1104,16 @@ function applyGiftData(data) {
     for (const f of FLOWER_TYPES) state.counts[f.id] = clamp(Number(data.counts[f.id] || 0), 0, 5);
   }
   if (data.arrangement) state.arrangement = data.arrangement;
+  if (data.reveal) state.reveal = data.reveal;
+  if (data.msgFont) state.msgFont = data.msgFont;
+  if (data.msgColor) state.msgColor = data.msgColor;
   state.tint = FLOWER_TINTS.find(x => x.id === data.tint) || FLOWER_TINTS[0];
   state.paper = PAPER_COLORS.find(x => x.id === data.paper) || PAPER_COLORS[0];
   state.ribbon = RIBBON_COLORS.find(x => x.id === data.ribbon) || RIBBON_COLORS[0];
   toInput.value = data.to || '';
   fromInput.value = data.from || '';
   msgInput.value = data.message || 'This is for you';
-  syncCardUI(); updateMessageUI(); rebuild();
+  syncCardUI(); updateMessageUI(); playMessageReveal(); rebuild();
 }
 
 function showGiftNotFound() {
@@ -1130,7 +1242,7 @@ addEventListener('keydown', e => {
   else if (e.key === '0') { setZoom(1.0); targetYaw = 0; targetPitch = 0; }
 });
 
-syncCardUI(); updateMessageUI(); rebuild(); loadGiftIfPresent();
+syncCardUI(); updateMessageUI(); playMessageReveal(); rebuild(); loadGiftIfPresent();
 
 function frameLoop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!paused) t += dt;
