@@ -1312,53 +1312,51 @@ function addFlower(f, center, axis, scale) {
   }
 }
 
-const WRAP_Y_TOP = -0.22;
-const WRAP_Y_BOT = -1.96;
+const WRAP_Y_TOP = -0.32;
+const WRAP_Y_BOT = -2.08;
 
 function addWrappingAndRibbon() {
   const P = paperPaletteFromHex(state.paperHex);
   const RB = ribbonPaletteFromHex(state.ribbonHex);
 
-  // Full 360° sheer pleated wrapping paper cone (sits cleanly on the glowing pedestal!)
-  for (let i = 0; i < 20000; i++) {
+  // Full 360° pleated paper cone (exact original tapered structure)
+  for (let i = 0; i < 19000; i++) {
     const u = rand(), th = rnd(0, TAU);
-    const pleat = 0.065 * Math.sin(th * 6 + u * 2.0) + 0.04 * Math.sin(th * 3 - 0.5);
-    const waist = 0.24 + 0.94 * Math.pow(u, 0.95);
-    const r = (u < 0.28 ? 0.24 + (0.28 - u) * 0.55 : waist) * (1 + pleat);
-    const backLift = Math.max(0, -Math.sin(th)) * 0.36 * u;
+    const pleat = 0.06 * Math.sin(th * 6 + u * 2.0) + 0.04 * Math.sin(th * 3 - 0.5);
+    const r = (0.14 + 0.88 * Math.pow(u, 0.92)) * (1 + pleat);
+    const backLift = Math.max(0, -Math.sin(th)) * 0.34 * u;
     const y = WRAP_Y_BOT + (WRAP_Y_TOP - WRAP_Y_BOT) * u + backLift;
-    const x = r * Math.cos(th), z = r * Math.sin(th) * 0.74;
+    const x = r * Math.cos(th), z = r * Math.sin(th) * 0.72 - 0.04;
     let c = mix3(P.mid, P.light, smooth(0.05, 0.85, u));
-    if (u > 0.93) c = mix3(c, P.edge, 0.85);
+    if (u > 0.92) c = mix3(c, P.edge, 0.8);
     const diff = Math.max(0, Math.cos(th) * LIGHT[0] + Math.sin(th) * LIGHT[2]);
-    const sh = (0.42 + 0.68 * diff) * rnd(0.86, 1.12);
+    const sh = (0.40 + 0.68 * diff) * rnd(0.86, 1.12);
     put(PTS, [x, y, z], [Math.min(1, c[0] * sh), Math.min(1, c[1] * sh), Math.min(1, c[2] * sh)], [0, 0, 0], rand(), 0);
   }
-  // Ribbon band OUTSIDE the cone waist
-  const yRib = -1.46;
+  // Ribbon band OUTSIDE the cone at every angle
+  const yRib = -1.28;
   for (let i = 0; i < 6500; i++) {
-    const th = rnd(0, TAU), dy = rnd(-0.072, 0.072);
+    const th = rnd(0, TAU), dy = rnd(-0.078, 0.078);
     const uRib = clamp((yRib + dy - WRAP_Y_BOT) / (WRAP_Y_TOP - WRAP_Y_BOT), 0, 1);
-    const pleat = 0.065 * Math.sin(th * 6 + uRib * 2.0) + 0.04 * Math.sin(th * 3 - 0.5);
-    const rBase = uRib < 0.28 ? 0.24 + (0.28 - uRib) * 0.55 : 0.24 + 0.94 * Math.pow(uRib, 0.95);
-    const r = rBase * (1 + pleat) + 0.052;
-    put(PTS, [r * Math.cos(th), yRib + dy, r * Math.sin(th) * 0.74], mix3(RB.deep, RB.base, 0.5 + 0.5 * Math.cos(dy * 20)), [0, 0, 0], rand(), 0);
+    const pleat = 0.06 * Math.sin(th * 6 + uRib * 2.0) + 0.04 * Math.sin(th * 3 - 0.5);
+    const r = (0.14 + 0.88 * Math.pow(uRib, 0.92)) * (1 + pleat) + 0.048;
+    put(PTS, [r * Math.cos(th), yRib + dy, r * Math.sin(th) * 0.72 - 0.04], mix3(RB.deep, RB.base, 0.5 + 0.5 * Math.cos(dy * 18)), [0, 0, 0], rand(), 0);
   }
-  // Front satin bow (cleanly outside)
-  const zFront = 0.34;
+  // Front bow (outside)
+  const zFront = 0.42;
   for (const side of [-1, 1]) {
-    for (let i = 0; i < 2200; i++) {
-      const a = rand() * Math.PI, w = rnd(-0.058, 0.058);
-      put(PTS, [side * (0.04 + 0.36 * Math.sin(a)), yRib + 0.04 + 0.16 * Math.sin(a * 2) * 0.4 + w * Math.cos(a), zFront + 0.14 * Math.sin(a)], mix3(RB.base, RB.high, Math.sin(a) * 0.75), [0, 0, 0], rand(), 0);
+    for (let i = 0; i < 2000; i++) {
+      const a = rand() * Math.PI, w = rnd(-0.055, 0.055);
+      put(PTS, [side * (0.04 + 0.34 * Math.sin(a)), yRib + 0.04 + 0.16 * Math.sin(a * 2) * 0.4 + w * Math.cos(a), zFront + 0.14 * Math.sin(a)], mix3(RB.base, RB.high, Math.sin(a) * 0.75), [0, 0, 0], rand(), 0);
     }
-    for (let i = 0; i < 1500; i++) {
-      const t = rand(), w = rnd(-0.052, 0.052);
-      put(PTS, [side * (0.05 + 0.24 * t + 0.04 * Math.sin(t * 6)) + w, yRib - 0.04 - 0.46 * t, zFront - 0.02 + 0.04 * t + 0.03 * Math.sin(t * 8)], mix3(RB.deep, RB.base, 0.35 + 0.55 * (1 - t)), [0, 0, 0], rand(), 0);
+    for (let i = 0; i < 1400; i++) {
+      const t = rand(), w = rnd(-0.048, 0.048);
+      put(PTS, [side * (0.05 + 0.22 * t + 0.04 * Math.sin(t * 6)) + w, yRib - 0.04 - 0.52 * t, zFront - 0.02 + 0.04 * t + 0.03 * Math.sin(t * 8)], mix3(RB.deep, RB.base, 0.35 + 0.55 * (1 - t)), [0, 0, 0], rand(), 0);
     }
   }
-  for (let i = 0; i < 1100; i++) {
-    const a = rnd(0, TAU), r = rnd(0, 0.074);
-    put(PTS, [r * Math.cos(a), yRib + r * Math.sin(a) * 0.85, zFront + 0.04 + rnd(-0.015, 0.04)], RB.high, [0, 0, 0], rand(), 0);
+  for (let i = 0; i < 1000; i++) {
+    const a = rnd(0, TAU), r = rnd(0, 0.072);
+    put(PTS, [r * Math.cos(a), yRib + r * Math.sin(a) * 0.85, zFront + 0.03 + rnd(-0.015, 0.04)], RB.high, [0, 0, 0], rand(), 0);
   }
 }
 
@@ -1438,22 +1436,22 @@ function rebuild() {
   }
   if (!items.length) detailList.innerHTML = '<div class="detail-item" style="opacity:.6">No flowers selected yet</div>';
 
-  const tie = [0, -1.46, 0], root = [0, WRAP_Y_BOT + 0.08, 0];
+  const tie = [0, -1.28, -0.04], root = [0, -2.30, -0.04];
   items.forEach((f, i) => {
     const slot = getArrangementSlot(i, items.length);
     const scale = slot.s * (items.length > 14 ? 0.80 : items.length > 9 ? 0.90 : 1.0);
-    addStem([slot.p[0], slot.p[1] - 0.1, slot.p[2]], tie, [root[0] + rnd(-0.1, 0.1), root[1], root[2]], 0.02, 620);
+    addStem([slot.p[0], slot.p[1] - 0.1, slot.p[2]], tie, [root[0] + rnd(-0.14, 0.14), root[1], root[2]], 0.02, 650);
     addFlower(f, slot.p, slot.a, scale);
   });
 
-  // Full 360° lush foliage collar
-  const leafCol = () => mix3([0.1, 0.28, 0.08], [0.34, 0.56, 0.18], rand());
+  // Full 360° lush foliage collar around front, sides, and back
+  const leafCol = () => mix3([0.1, 0.27, 0.08], [0.32, 0.54, 0.18], rand());
   for (let i = 0; i < 6; i++) {
     const a = i * TAU / 6;
-    const x = Math.cos(a) * 0.56, z = Math.sin(a) * 0.46;
-    drawPetal(frame([x, -0.18, z], [x * 1.1, 0.68, z * 1.1]),
-      { L: 0.9, W: 0.22, az: a, phi0: 1.0, a1: 0.35, a2: 0.1, tw: rnd(-0.18, 0.18), bend: 0, k: 0.38, ruf: 0.06, fr: 8, ph: i },
-      leafCol, 1050, 24, [0.45, 0.62, 0.28]);
+    const x = Math.cos(a) * 0.58, z = Math.sin(a) * 0.48 - 0.04;
+    drawPetal(frame([x, -0.24, z], [x * 1.1, 0.68, z * 1.1]),
+      { L: 0.92, W: 0.22, az: a, phi0: 1.0, a1: 0.35, a2: 0.1, tw: rnd(-0.18, 0.18), bend: 0, k: 0.38, ruf: 0.06, fr: 8, ph: i },
+      leafCol, 1100, 26, [0.45, 0.62, 0.28]);
   }
 
   addWrappingAndRibbon();
@@ -1956,12 +1954,12 @@ function frameLoop(now) {
   const I = [1, 0, 0, 0, 1, 0, 0, 0, 1];
   const asp = cv.width / cv.height;
   const isGift = document.body.classList.contains('gift-mode');
-  const yShift = isGift ? 0.62 : 0.72;
+  const yShift = isGift ? 0.68 : 0.80;
   const baseF = Math.min(6.5 / (isGift ? 2.55 : 2.95), 6.5 * asp / 2.65);
   const basePs = Math.max(1.7, Math.min(cv.height, cv.width * 1.1) / 900 * 2.5);
 
-  // Mathematically lock glowing circular pedestal right beneath the wrapping cone base
-  const pBaseY = WRAP_Y_BOT;
+  // Mathematically lock glowing circular pedestal right beneath the bouquet base
+  const pBaseY = -2.28;
   const qBaseY = cx * pBaseY;
   const wBase = 6.5 - (-sx * pBaseY);
   const ndcY = ((qBaseY + yShift) * (baseF * zoom)) / wBase;
