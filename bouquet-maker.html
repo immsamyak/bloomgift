@@ -120,15 +120,19 @@
   .msg .meta{margin:4px 0 0;font-size:11px;letter-spacing:0.16em;text-transform:uppercase;color:rgba(255,222,232,0.78);font-family:system-ui,-apple-system,sans-serif}
 
   .bottom-bar{
-    position:fixed;right:16px;bottom:12px;z-index:6;display:flex;gap:6px;align-items:center;
+    position:fixed;right:16px;bottom:max(12px,env(safe-area-inset-bottom));z-index:6;display:flex;gap:6px;align-items:center;
+    padding:4px;border-radius:999px;background:rgba(15,10,14,0.58);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    border:1px solid rgba(255,220,232,0.2);box-shadow:0 8px 28px rgba(0,0,0,0.45);
   }
   .bottom-bar button{
-    height:34px;min-width:34px;border-radius:17px;padding:0 10px;
-    border:1px solid rgba(255,220,230,0.28);background:rgba(15,10,14,0.68);
-    backdrop-filter:blur(8px);color:#fff;font-size:14px;cursor:pointer;
+    height:32px;min-width:32px;border-radius:999px;padding:0 10px;
+    border:1px solid rgba(255,220,230,0.16);background:rgba(255,255,255,0.05);
+    color:#fff;font-size:14px;cursor:pointer;transition:background 0.15s ease,transform 0.12s ease;
   }
-  .bottom-bar button:hover{background:rgba(242,107,145,0.24)}
+  .bottom-bar button:hover{background:rgba(242,107,145,0.28)}
+  .bottom-bar button:active{transform:scale(0.94)}
   .bottom-bar button.txt{font-size:10.5px;letter-spacing:0.09em;text-transform:uppercase}
+  .zoom-readout{font-size:10.5px;color:rgba(255,224,234,0.75);min-width:38px;text-align:center;font-variant-numeric:tabular-nums;user-select:none}
 
   .hint{
     position:fixed;left:16px;bottom:18px;z-index:2;pointer-events:none;
@@ -272,8 +276,9 @@
 <div class="bottom-bar">
   <button id="toggleUI" class="txt">Hide UI</button>
   <button id="zoomOut" title="Zoom out">&minus;</button>
-  <button id="zoomReset" class="txt" title="Reset view">Reset</button>
+  <span class="zoom-readout" id="zoomReadout">100%</span>
   <button id="zoomIn" title="Zoom in">+</button>
+  <button id="zoomReset" class="txt" title="Reset view">Reset</button>
 </div>
 
 <div class="not-found" id="notFoundOverlay" role="dialog" aria-label="Gift not found">
@@ -1015,19 +1020,45 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 
-let yaw = 0, targetYaw = 0, pitch = 0, targetPitch = 0, dragging = false, lastX = 0, lastY = 0;
-cv.addEventListener('pointerdown', e => { dragging = true; lastX = e.clientX; lastY = e.clientY; cv.setPointerCapture(e.pointerId); });
-addEventListener('pointermove', e => {
-  if (!dragging) return;
-  targetYaw += (e.clientX - lastX) * 0.008;
-  targetPitch = clamp(targetPitch + (e.clientY - lastY) * 0.006, -1.25, 1.25);
-  lastX = e.clientX; lastY = e.clientY;
-});
-addEventListener('pointerup', () => dragging = false);
-addEventListener('pointercancel', () => dragging = false);
-
+let yaw = 0, targetYaw = 0, pitch = 0, targetPitch = 0;
 let paused = false, t = 0, last = performance.now(), zoom = 1.0, targetZoom = 1.0;
+const zoomReadout = document.getElementById('zoomReadout');
 const setZoom = z => { targetZoom = clamp(z, 0.55, 2.8); };
+
+// Multi-touch pointer tracking: 1 finger drags 360°, 2 fingers pinch-zoom
+const pointers = new Map();
+let pinchDist = null;
+function getPinchDist() {
+  const pts = Array.from(pointers.values());
+  if (pts.length < 2) return null;
+  return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+}
+cv.addEventListener('pointerdown', e => {
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  cv.setPointerCapture(e.pointerId);
+  if (pointers.size === 2) pinchDist = getPinchDist();
+});
+cv.addEventListener('pointermove', e => {
+  const prev = pointers.get(e.pointerId);
+  if (!prev) return;
+  const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pointers.size === 2) {
+    const d = getPinchDist();
+    if (pinchDist && d) setZoom(targetZoom * (d / pinchDist));
+    pinchDist = d;
+  } else if (pointers.size === 1) {
+    targetYaw += dx * 0.008;
+    targetPitch = clamp(targetPitch + dy * 0.006, -1.25, 1.25);
+  }
+});
+function endPointer(e) {
+  pointers.delete(e.pointerId);
+  pinchDist = pointers.size === 2 ? getPinchDist() : null;
+}
+cv.addEventListener('pointerup', endPointer);
+cv.addEventListener('pointercancel', endPointer);
+
 cv.addEventListener('wheel', e => { e.preventDefault(); setZoom(targetZoom * Math.exp(-e.deltaY * 0.0012)); }, { passive: false });
 document.getElementById('zoomIn').addEventListener('click', () => setZoom(targetZoom * 1.2));
 document.getElementById('zoomOut').addEventListener('click', () => setZoom(targetZoom / 1.2));
@@ -1045,6 +1076,7 @@ syncCardUI(); updateMessageUI(); rebuild(); loadGiftIfPresent();
 function frameLoop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!paused) t += dt;
   yaw += (targetYaw - yaw) * 0.1; pitch += (targetPitch - pitch) * 0.1; zoom += (targetZoom - zoom) * 0.1;
+  if (zoomReadout) zoomReadout.textContent = `${Math.round(zoom * 100)}%`;
   const ay = Math.sin(t * 0.23) * 0.07 + yaw, ax = Math.sin(t * 0.17 + 1) * 0.03 + pitch;
   const cy = Math.cos(ay), sy = Math.sin(ay), cx = Math.cos(ax), sx = Math.sin(ax);
   const R = [cy, sx * sy, -cx * sy, 0, cx, sx, sy, -sx * cy, cx * cy];
