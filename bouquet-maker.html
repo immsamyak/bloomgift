@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>BloomGift — Custom 3D Bouquet</title>
+<style>
+  :root{
+    --bg:#060407;
+    --panel:rgba(16,11,16,0.78);
+    --border:rgba(255,218,230,0.18);
+    --accent:#f26b91;
+    --text:#faf0f3;
+    --muted:rgba(255,224,234,0.68);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);overflow:hidden;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--text)}
+  canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
+  canvas:active{cursor:grabbing}
+
+  .panel{
+    position:fixed;top:14px;bottom:64px;width:284px;z-index:5;
+    background:var(--panel);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+    border:1px solid var(--border);border-radius:16px;
+    padding:14px 12px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;
+    transition:transform 0.28s cubic-bezier(.22,.61,.36,1),opacity 0.24s ease;
+    scrollbar-width:thin;scrollbar-color:rgba(255,190,210,0.28) transparent;
+  }
+  .panel.left{left:14px}
+  .panel.right{right:14px;width:268px}
+  .ui-hidden .panel.left{transform:translateX(-320px);opacity:0;pointer-events:none}
+  .ui-hidden .panel.right{transform:translateX(300px);opacity:0;pointer-events:none}
+
+  .panel-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .panel h2{margin:0;font-size:11.5px;letter-spacing:0.16em;text-transform:uppercase;color:rgba(255,224,234,0.9);font-weight:600}
+  .cart-badge{
+    font-size:11px;padding:2px 8px;border-radius:999px;
+    background:rgba(242,107,145,0.2);border:1px solid rgba(255,165,192,0.38);color:#ffe0ea;
+  }
+
+  .search-input{
+    width:100%;border-radius:10px;border:1px solid var(--border);
+    background:rgba(0,0,0,0.38);color:#fff;padding:7px 10px;font-size:12.5px;outline:none;
+  }
+  .search-input:focus{border-color:rgba(255,160,190,0.7)}
+
+  .flower-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+  .f-card{
+    background:rgba(255,255,255,0.035);border:1px solid rgba(255,220,232,0.09);
+    border-radius:12px;padding:8px 6px;display:flex;flex-direction:column;align-items:center;gap:5px;
+    transition:border-color 0.16s ease,background 0.16s ease;
+  }
+  .f-card.active{background:rgba(242,107,145,0.12);border-color:rgba(255,165,192,0.48)}
+  .f-preview{
+    width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    background:radial-gradient(circle at 35% 30%,rgba(255,255,255,0.12),rgba(0,0,0,0.42));
+    border:1px solid rgba(255,255,255,0.1);overflow:hidden;
+  }
+  .f-preview svg{width:34px;height:34px;display:block}
+  .f-name{font-size:11px;font-weight:500;text-align:center;color:#f7eaee;line-height:1.15}
+  .qty{display:flex;align-items:center;gap:7px}
+  .qty button{
+    width:22px;height:22px;border-radius:50%;border:1px solid rgba(255,220,232,0.28);
+    background:rgba(255,255,255,0.06);color:#fff;font-size:13px;line-height:1;
+    cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;
+  }
+  .qty button:hover{background:rgba(242,107,145,0.34)}
+  .qty span{min-width:14px;text-align:center;font-size:12px;font-variant-numeric:tabular-nums}
+
+  .group{display:flex;flex-direction:column;gap:6px;padding-bottom:8px;border-bottom:1px solid rgba(255,220,232,0.1)}
+  .group:last-of-type{border-bottom:none}
+  .label{font-size:10.5px;letter-spacing:0.14em;text-transform:uppercase;color:var(--muted)}
+  .swatches{display:flex;flex-wrap:wrap;gap:6px}
+  .swatch{
+    width:22px;height:22px;border-radius:50%;border:2px solid rgba(255,255,255,0.18);
+    cursor:pointer;transition:transform 0.14s ease,border-color 0.14s ease;padding:0;
+  }
+  .swatch:hover{transform:scale(1.12)}
+  .swatch.active{border-color:#fff;box-shadow:0 0 0 2px rgba(242,107,145,0.65);transform:scale(1.08)}
+
+  .arr-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  .arr-btn{
+    padding:7px 6px;border-radius:9px;border:1px solid rgba(255,220,232,0.18);
+    background:rgba(255,255,255,0.04);color:#f4e6ea;font-size:11px;cursor:pointer;
+    transition:background 0.14s ease,border-color 0.14s ease;
+  }
+  .arr-btn:hover{background:rgba(255,255,255,0.1)}
+  .arr-btn.active{background:rgba(242,107,145,0.26);border-color:rgba(255,175,200,0.68);color:#fff;font-weight:600}
+
+  input.field,textarea.msg-input{
+    width:100%;border-radius:10px;border:1px solid var(--border);
+    background:rgba(0,0,0,0.4);color:#fff;padding:7px 9px;font-size:12.5px;outline:none;
+  }
+  textarea.msg-input{min-height:56px;resize:vertical;font-family:Georgia,serif;font-style:italic;font-size:13.5px}
+  input.field:focus,textarea.msg-input:focus{border-color:rgba(255,160,190,0.75)}
+  .two-col{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+
+  .btn-row{display:flex;gap:6px}
+  .small-btn{
+    flex:1;padding:7px 8px;border-radius:10px;border:1px solid rgba(255,220,232,0.24);
+    background:rgba(255,255,255,0.06);color:#fff;font-size:11px;letter-spacing:0.08em;
+    cursor:pointer;text-transform:uppercase;
+  }
+  .small-btn:hover{background:rgba(242,107,145,0.24)}
+  .gift-btn{
+    width:100%;padding:10px 12px;border-radius:12px;border:none;
+    background:linear-gradient(135deg,#e84a78,#f09848);
+    color:#fff;font-size:12px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;
+    cursor:pointer;box-shadow:0 4px 18px rgba(232,74,120,0.38);display:flex;align-items:center;justify-content:center;gap:7px;
+  }
+  .gift-btn:hover{filter:brightness(1.08)}
+
+  .msg{
+    position:fixed;left:0;right:0;bottom:34px;text-align:center;pointer-events:none;
+    color:rgba(255,244,246,0.95);z-index:2;padding:0 16px;
+    font-family:Georgia,"Times New Roman",serif;
+    text-shadow:0 2px 24px rgba(255,140,170,0.45),0 0 8px rgba(0,0,0,0.85);
+  }
+  .msg h1{margin:0;font-size:clamp(1.3rem,3.2vw,2.3rem);font-weight:400;font-style:italic;letter-spacing:0.05em}
+  .msg .meta{margin:4px 0 0;font-size:11px;letter-spacing:0.16em;text-transform:uppercase;color:rgba(255,222,232,0.78);font-family:system-ui,-apple-system,sans-serif}
+
+  .bottom-bar{
+    position:fixed;right:16px;bottom:12px;z-index:6;display:flex;gap:6px;align-items:center;
+  }
+  .bottom-bar button{
+    height:34px;min-width:34px;border-radius:17px;padding:0 10px;
+    border:1px solid rgba(255,220,230,0.28);background:rgba(15,10,14,0.68);
+    backdrop-filter:blur(8px);color:#fff;font-size:14px;cursor:pointer;
+  }
+  .bottom-bar button:hover{background:rgba(242,107,145,0.24)}
+  .bottom-bar button.txt{font-size:10.5px;letter-spacing:0.09em;text-transform:uppercase}
+
+  .hint{
+    position:fixed;left:16px;bottom:18px;z-index:2;pointer-events:none;
+    color:rgba(255,225,235,0.42);font-size:11px;letter-spacing:0.09em;
+  }
+
+  .mobile-tabs{
+    display:none;position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:7;
+    gap:6px;background:rgba(16,11,16,0.78);backdrop-filter:blur(12px);
+    padding:4px;border-radius:999px;border:1px solid var(--border);
+  }
+  .mobile-tabs button{
+    border:none;background:transparent;color:#f5e6eb;font-size:11.5px;font-weight:500;
+    padding:6px 12px;border-radius:999px;cursor:pointer;
+  }
+  .mobile-tabs button.active{background:rgba(242,107,145,0.34);color:#fff}
+
+  .modal-bg{
+    position:fixed;inset:0;z-index:12;background:rgba(0,0,0,0.75);backdrop-filter:blur(6px);
+    display:none;align-items:center;justify-content:center;padding:16px;
+  }
+  .modal-bg.open{display:flex}
+  .modal{
+    width:100%;max-width:420px;background:#181016;border:1px solid rgba(255,215,228,0.28);
+    border-radius:18px;padding:20px;display:flex;flex-direction:column;gap:12px;
+  }
+  .modal h3{margin:0;font-family:Georgia,serif;font-style:italic;font-size:1.3rem;font-weight:400}
+  .modal p{margin:0;font-size:13px;color:rgba(255,225,235,0.75);line-height:1.45}
+  .link-box{display:flex;gap:6px}
+  .link-box input{flex:1}
+
+  .gift-own-btn{
+    position:fixed;top:14px;right:14px;z-index:8;display:none;
+    padding:8px 14px;border-radius:20px;border:1px solid rgba(255,215,228,0.35);
+    background:rgba(18,10,16,0.72);backdrop-filter:blur(8px);
+    color:#fff;font-size:12px;letter-spacing:0.06em;cursor:pointer;text-decoration:none;
+  }
+  .gift-mode .gift-own-btn{display:inline-flex;align-items:center;gap:6px}
+  .gift-mode #toggleUI,.gift-mode .mobile-tabs{display:none!important}
+
+  /* Tablet & Mobile Responsive */
+  @media(max-width:960px){
+    .mobile-tabs{display:flex}
+    .panel{top:56px;bottom:62px;width:min(320px,calc(100vw - 24px));max-height:calc(100vh - 122px)}
+    .panel.left,.panel.right{left:50%;right:auto;transform:translateX(-50%) translateY(18px);opacity:0;pointer-events:none}
+    body.mob-left .panel.left,body.mob-right .panel.right{transform:translateX(-50%) translateY(0);opacity:1;pointer-events:auto}
+    .hint{display:none}
+    .msg{bottom:54px}
+  }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<a class="gift-own-btn" href="/bouquet-maker.html">Make your own</a>
+
+<div class="mobile-tabs" aria-label="Panel switcher">
+  <button id="tabView" class="active">3D View</button>
+  <button id="tabFlowers">Flowers (25)</button>
+  <button id="tabStyle">Style &amp; Gift</button>
+</div>
+
+<aside class="panel left" aria-label="Choose flowers">
+  <div class="panel-head">
+    <h2>Flower Shop</h2>
+    <span class="cart-badge" id="cartCount">0 stems</span>
+  </div>
+  <input id="flowerSearch" class="search-input" type="search" placeholder="Search 25 flowers...">
+  <div class="flower-grid" id="flowerList"></div>
+  <div class="btn-row">
+    <button class="small-btn" id="btnRandom">Surprise</button>
+    <button class="small-btn" id="btnClear">Clear</button>
+  </div>
+</aside>
+
+<aside class="panel right" aria-label="Customize bouquet">
+  <h2>Style &amp; Gift</h2>
+  <div class="group">
+    <span class="label">Arrangement</span>
+    <div class="arr-grid" id="arrGrid"></div>
+  </div>
+  <div class="group">
+    <span class="label">Flower Tint</span>
+    <div class="swatches" id="flowerTintSwatches"></div>
+  </div>
+  <div class="group">
+    <span class="label">Wrapping Paper</span>
+    <div class="swatches" id="paperSwatches"></div>
+  </div>
+  <div class="group">
+    <span class="label">Ribbon Color</span>
+    <div class="swatches" id="ribbonSwatches"></div>
+  </div>
+  <div class="group">
+    <span class="label">Gift Card</span>
+    <div class="two-col">
+      <input id="toInput" class="field" maxlength="32" placeholder="To (name)">
+      <input id="fromInput" class="field" maxlength="32" placeholder="From (you)">
+    </div>
+    <textarea id="msgInput" class="msg-input" maxlength="90">This is for you</textarea>
+  </div>
+  <button class="gift-btn" id="btnShare">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-1.5-3-5-3-5-1s3.5 1 5 1zm0 0c1.5-3 5-3 5-1s-3.5 1-5 1z"/></svg>
+    Create Gift Link
+  </button>
+</aside>
+
+<div class="msg">
+  <h1 id="msgText">This is for you</h1>
+  <div class="meta" id="msgMeta"></div>
+</div>
+<div class="hint">Drag 360&deg; &middot; Scroll to zoom &middot; Space to pause</div>
+<div class="bottom-bar">
+  <button id="toggleUI" class="txt">Hide UI</button>
+  <button id="zoomOut" title="Zoom out">&minus;</button>
+  <button id="zoomReset" class="txt" title="Reset view">Reset</button>
+  <button id="zoomIn" title="Zoom in">+</button>
+</div>
+
+<div class="modal-bg" id="shareModal">
+  <div class="modal">
+    <h3>Your gift link is ready</h3>
+    <p>Send this private link to someone special. It opens directly in clean 3D gift mode with your message.</p>
+    <div class="link-box">
+      <input id="shareLink" class="field" readonly>
+      <button class="small-btn" id="copyBtn" style="flex:0 0 auto;padding:0 14px">Copy</button>
+    </div>
+    <div class="btn-row">
+      <button class="small-btn" id="previewGift">Open Preview</button>
+      <button class="small-btn" id="closeModal">Done</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const TAU = Math.PI * 2;
+const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
+const cv = document.getElementById('gl');
+const gl = cv.getContext('webgl', { antialias: true, alpha: false, preserveDrawingBuffer: true });
+
+let _s = 20261225;
+function reseed(s) { _s = s >>> 0; }
+function rand() { _s = (_s * 1664525 + 1013904223) >>> 0; return _s / 4294967296; }
+const rnd = (a, b) => a + rand() * (b - a);
+const clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x;
+const smooth = (a, b, x) => { x = clamp((x - a) / (b - a)); return x * x * (3 - 2 * x); };
+const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+const norm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const LIGHT = norm([-0.35, 0.58, 0.74]);
+
+// 25 Flower types (NO emojis — custom SVG vector previews generated per flower!)
+const FLOWER_TYPES = [
+  { id: 'sunflower', name: 'Sunflower', kind: 'sun', petals: 14, c1: '#ffce24', c2: '#e6780c', center: '#3a1d0b', def: 2 },
+  { id: 'lily', name: 'Lily', kind: 'lily', petals: 6, c1: '#f45184', c2: '#ffd4e3', center: '#e6b832', def: 2 },
+  { id: 'spider', name: 'Spider Lily', kind: 'spider', petals: 6, c1: '#ee1a2c', c2: '#ff8a80', center: '#ffd166', def: 1 },
+  { id: 'rose', name: 'Rose', kind: 'rose', petals: 10, c1: '#d91f48', c2: '#ff7092', center: '#6b081e', def: 1 },
+  { id: 'tulip', name: 'Tulip', kind: 'tulip', petals: 6, c1: '#f25c84', c2: '#ffb8cc', center: '#ffd86b', def: 0 },
+  { id: 'lavender', name: 'Lavender', kind: 'spike', petals: 8, c1: '#9d74e8', c2: '#d8c4ff', center: '#4c2c8a', def: 0 },
+  { id: 'daisy', name: 'Daisy', kind: 'sun', petals: 12, c1: '#fff9ee', c2: '#e8e0d0', center: '#f5b818', def: 0 },
+  { id: 'sakura', name: 'Cherry Blossom', kind: 'round', petals: 5, c1: '#ffadc6', c2: '#fff0f5', center: '#e86892', def: 0 },
+  { id: 'lotus', name: 'Lotus', kind: 'lotus', petals: 10, c1: '#f58ebc', c2: '#ffe6f0', center: '#f4d35e', def: 0 },
+  { id: 'babys', name: "Baby's Breath", kind: 'cluster', petals: 6, c1: '#ffffff', c2: '#ffe8f0', center: '#f5d7e0', def: 1 },
+  { id: 'peony', name: 'Peony', kind: 'rose', petals: 12, c1: '#f78fb3', c2: '#ffe2ec', center: '#c44569', def: 0 },
+  { id: 'orchid', name: 'Orchid', kind: 'lily', petals: 5, c1: '#c06cf2', c2: '#f0d6ff', center: '#ffb703', def: 0 },
+  { id: 'hydrangea', name: 'Hydrangea', kind: 'cluster', petals: 8, c1: '#74b9ff', c2: '#dff0ff', center: '#4a90e2', def: 0 },
+  { id: 'marigold', name: 'Marigold', kind: 'sun', petals: 16, c1: '#ff9f1c', c2: '#e05a00', center: '#8c2d00', def: 0 },
+  { id: 'hibiscus', name: 'Hibiscus', kind: 'round', petals: 5, c1: '#ff3b5c', c2: '#ff99aa', center: '#ffd166', def: 0 },
+  { id: 'carnation', name: 'Carnation', kind: 'rose', petals: 14, c1: '#ff6b8b', c2: '#ffc4d2', center: '#a82040', def: 0 },
+  { id: 'dahlia', name: 'Dahlia', kind: 'sun', petals: 18, c1: '#d63384', c2: '#ff85b8', center: '#5a0e32', def: 0 },
+  { id: 'iris', name: 'Iris', kind: 'lily', petals: 6, c1: '#5c6bc0', c2: '#b8c4ff', center: '#ffd54f', def: 0 },
+  { id: 'daffodil', name: 'Daffodil', kind: 'round', petals: 6, c1: '#ffe64d', c2: '#fff7ad', center: '#ff9900', def: 0 },
+  { id: 'camellia', name: 'Camellia', kind: 'rose', petals: 9, c1: '#e63946', c2: '#ff99a2', center: '#ffca3a', def: 0 },
+  { id: 'gardenia', name: 'Gardenia', kind: 'rose', petals: 9, c1: '#f8f9f0', c2: '#e2ead4', center: '#d4dc9e', def: 0 },
+  { id: 'poppy', name: 'Poppy', kind: 'round', petals: 4, c1: '#e62222', c2: '#ff7050', center: '#1a1212', def: 0 },
+  { id: 'bluebell', name: 'Bluebell', kind: 'tulip', petals: 5, c1: '#4d7cff', c2: '#a8c0ff', center: '#eef2ff', def: 0 },
+  { id: 'jasmine', name: 'Jasmine', kind: 'round', petals: 5, c1: '#fffdf5', c2: '#eef5d8', center: '#e6d880', def: 0 },
+  { id: 'chrysanthemum', name: 'Chrysanthemum', kind: 'sun', petals: 20, c1: '#f4a261', c2: '#ffe0a3', center: '#b55618', def: 0 },
+];
+
+function hexToRgb(h) {
+  const n = parseInt(h.slice(1), 16);
+  return [(n >> 16 & 255) / 255, (n >> 8 & 255) / 255, (n & 255) / 255];
+}
+function makeFlowerSVG(f) {
+  if (f.kind === 'spike') {
+    let dots = '';
+    for (let i = 0; i < 8; i++) dots += `<circle cx="${17 + (i % 2 ? 3 : -3)}" cy="${8 + i * 3}" r="2.7" fill="${i % 2 ? f.c1 : f.c2}"/>`;
+    return `<svg viewBox="0 0 34 34"><line x1="17" y1="31" x2="17" y2="8" stroke="#4d8a45" stroke-width="2" stroke-linecap="round"/>${dots}</svg>`;
+  }
+  if (f.kind === 'cluster') {
+    const pts = [[17, 10], [11, 15], [23, 15], [13, 22], [21, 22], [17, 17]];
+    return `<svg viewBox="0 0 34 34">${pts.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4.3" fill="${f.c1}" opacity="0.92"/><circle cx="${x}" cy="${y}" r="1.4" fill="${f.center}"/>`).join('')}</svg>`;
+  }
+  if (f.kind === 'tulip') {
+    return `<svg viewBox="0 0 34 34"><path d="M17 30C10 28 7 20 9 10c3 2 5 4 8 6 3-2 5-4 8-6 2 10-1 18-8 20z" fill="${f.c1}"/><path d="M17 28c-3-3-4-9-2-18 2 2 2 2 2 2s0 0 2-2c2 9 1 15-2 18z" fill="${f.c2}" opacity="0.7"/></svg>`;
+  }
+  let ps = '';
+  const cnt = Math.min(f.petals, 14);
+  for (let i = 0; i < cnt; i++) {
+    const a = (i * 360 / cnt).toFixed(1);
+    const rx = f.kind === 'spider' ? 2.1 : f.kind === 'sun' ? 2.6 : 4.6;
+    const ry = f.kind === 'spider' ? 11.5 : 8.2;
+    ps += `<ellipse cx="17" cy="9.5" rx="${rx}" ry="${ry}" fill="${i % 2 ? f.c1 : f.c2}" transform="rotate(${a} 17 17)" opacity="0.92"/>`;
+  }
+  return `<svg viewBox="0 0 34 34">${ps}<circle cx="17" cy="17" r="${f.kind === 'sun' ? 5.2 : 3.2}" fill="${f.center}"/></svg>`;
+}
+
+const ARRANGEMENTS = [
+  { id: 'round360', name: 'Round 360' },
+  { id: 'dome', name: 'Classic Dome' },
+  { id: 'cascade', name: 'Tall Cascade' },
+  { id: 'garden', name: 'Loose Garden' },
+];
+
+const FLOWER_TINTS = [
+  { id: 'natural', name: 'Natural', hex: '#ffffff', mul: [1, 1, 1] },
+  { id: 'blush', name: 'Blush', hex: '#ffb8cc', mul: [1.06, 0.84, 0.96] },
+  { id: 'sunset', name: 'Sunset', hex: '#ffab73', mul: [1.08, 0.86, 0.72] },
+  { id: 'golden', name: 'Golden', hex: '#ffe27a', mul: [1.06, 0.98, 0.74] },
+  { id: 'lavender', name: 'Lavender', hex: '#c8a8ff', mul: [0.92, 0.84, 1.12] },
+  { id: 'mint', name: 'Mint', hex: '#9ff0d0', mul: [0.80, 1.05, 0.96] },
+  { id: 'ruby', name: 'Ruby', hex: '#ff6688', mul: [1.1, 0.72, 0.78] },
+  { id: 'ice', name: 'Winter Ice', hex: '#bfe8ff', mul: [0.82, 0.98, 1.15] },
+];
+
+const PAPER_COLORS = [
+  { id: 'cream', name: 'Cream', hex: '#f5dcc8', light: [0.96, 0.86, 0.78], mid: [0.82, 0.68, 0.58], edge: [1.0, 0.94, 0.89] },
+  { id: 'kraft', name: 'Kraft', hex: '#c9a075', light: [0.82, 0.65, 0.46], mid: [0.62, 0.46, 0.30], edge: [0.92, 0.78, 0.60] },
+  { id: 'blush', name: 'Blush', hex: '#f4c2cf', light: [0.96, 0.78, 0.83], mid: [0.80, 0.58, 0.66], edge: [1.0, 0.90, 0.93] },
+  { id: 'sage', name: 'Sage', hex: '#b6cbb2', light: [0.74, 0.82, 0.71], mid: [0.54, 0.64, 0.52], edge: [0.88, 0.93, 0.86] },
+  { id: 'velvet', name: 'Velvet', hex: '#3a2c35', light: [0.28, 0.22, 0.26], mid: [0.16, 0.12, 0.15], edge: [0.44, 0.36, 0.42] },
+  { id: 'burgundy', name: 'Burgundy', hex: '#6e1e2e', light: [0.48, 0.14, 0.22], mid: [0.28, 0.08, 0.12], edge: [0.66, 0.24, 0.34] },
+  { id: 'slate', name: 'Slate Blue', hex: '#5f748c', light: [0.42, 0.52, 0.62], mid: [0.26, 0.34, 0.42], edge: [0.62, 0.72, 0.82] },
+  { id: 'snow', name: 'Snow White', hex: '#f4f4f6', light: [0.95, 0.95, 0.97], mid: [0.78, 0.79, 0.84], edge: [1.0, 1.0, 1.0] },
+];
+
+const RIBBON_COLORS = [
+  { id: 'rose', name: 'Rose', hex: '#f57599', base: [0.96, 0.46, 0.60], deep: [0.72, 0.22, 0.36], high: [1.0, 0.78, 0.84] },
+  { id: 'ruby', name: 'Ruby', hex: '#d91e3a', base: [0.86, 0.12, 0.24], deep: [0.52, 0.05, 0.12], high: [1.0, 0.52, 0.58] },
+  { id: 'gold', name: 'Gold', hex: '#f0b943', base: [0.94, 0.72, 0.24], deep: [0.64, 0.42, 0.08], high: [1.0, 0.92, 0.62] },
+  { id: 'emerald', name: 'Emerald', hex: '#288a5a', base: [0.16, 0.56, 0.36], deep: [0.08, 0.32, 0.20], high: [0.48, 0.84, 0.64] },
+  { id: 'sky', name: 'Sky', hex: '#7cc4fa', base: [0.48, 0.76, 0.98], deep: [0.22, 0.48, 0.74], high: [0.82, 0.94, 1.0] },
+  { id: 'plum', name: 'Plum', hex: '#8e44ad', base: [0.56, 0.26, 0.68], deep: [0.34, 0.12, 0.44], high: [0.82, 0.58, 0.92] },
+  { id: 'ivory', name: 'Ivory', hex: '#f5eee4', base: [0.95, 0.92, 0.88], deep: [0.72, 0.68, 0.62], high: [1.0, 0.99, 0.97] },
+  { id: 'onyx', name: 'Black Satin', hex: '#262226', base: [0.18, 0.16, 0.18], deep: [0.08, 0.07, 0.08], high: [0.38, 0.35, 0.38] },
+];
+
+const state = {
+  counts: Object.fromEntries(FLOWER_TYPES.map(f => [f.id, f.def])),
+  arrangement: 'round360',
+  tint: FLOWER_TINTS[0],
+  paper: PAPER_COLORS[0],
+  ribbon: RIBBON_COLORS[0],
+};
+
+function getArrangementSlot(i, total) {
+  const mode = state.arrangement;
+  if (mode === 'round360') {
+    // Full 360-degree spherical dome so the BACK side is equally lush!
+    const t = (i + 0.5) / Math.max(1, total);
+    const phi = Math.acos(1 - 0.82 * t);
+    const th = i * GOLDEN_ANGLE + 0.25;
+    const rad = 0.62 + 0.24 * Math.sin(phi);
+    const x = rad * Math.sin(phi) * Math.cos(th);
+    const y = 0.22 + rad * Math.cos(phi) * 0.78;
+    const z = rad * Math.sin(phi) * Math.sin(th) * 0.88;
+    return { p: [x, y, z], a: norm([x * 0.85, (y - 0.08) * 0.65, z * 0.85 + 0.18]), s: 0.92 };
+  }
+  if (mode === 'cascade') {
+    const t = i / Math.max(1, total - 1);
+    const ang = i * GOLDEN_ANGLE;
+    const spread = 0.24 + 0.55 * t;
+    const x = Math.cos(ang) * spread * 0.92;
+    const y = 0.95 - t * 1.18;
+    const z = Math.sin(ang) * spread * 0.65 + (t < 0.35 ? 0 : 0.14);
+    return { p: [x, y, z], a: norm([x * 0.7, 0.22 - t * 0.35, z * 0.6 + 0.72]), s: 0.92 };
+  }
+  if (mode === 'garden') {
+    const ang = i * GOLDEN_ANGLE;
+    const rad = 0.22 + 0.68 * Math.sqrt((i + 0.5) / Math.max(1, total));
+    const x = Math.cos(ang) * rad * 1.05;
+    const y = 0.16 + Math.cos(i * 1.7) * 0.34 + (1 - rad) * 0.45;
+    const z = Math.sin(ang) * rad * 0.78;
+    return { p: [x, y, z], a: norm([x * 0.75, 0.28 + Math.sin(i) * 0.2, z * 0.75 + 0.38]), s: 0.92 };
+  }
+  // Classic Dome (lush front + filled back)
+  const phi = (i / Math.max(1, total)) * Math.PI * 0.68;
+  const th = i * GOLDEN_ANGLE;
+  const rad = 0.35 + 0.52 * Math.sin(phi);
+  const x = Math.sin(th) * rad * 0.98;
+  const y = 0.18 + Math.cos(phi) * 0.74;
+  const z = Math.cos(th) * rad * 0.76;
+  return { p: [x, y, z], a: norm([x * 0.7, (y - 0.1) * 0.45, z * 0.75 + 0.28]), s: 0.94 };
+}
+
+let PTS = [], HAIR = [], SPK_PTS = [], SPK_HAIR = [];
+function put(arr, p, c, v, seed, flag) { arr.push(p[0], p[1], p[2], c[0], c[1], c[2], v[0], v[1], v[2], seed, flag); }
+const tintCol = c => {
+  const m = state.tint.mul;
+  return [Math.min(1, c[0] * m[0]), Math.min(1, c[1] * m[1]), Math.min(1, c[2] * m[2])];
+};
+
+function frame(center, axis) {
+  const Z = norm(axis);
+  let X = cross([0, 1, 0], Z); if (Math.hypot(...X) < 1e-3) X = [1, 0, 0]; X = norm(X);
+  const Y = cross(Z, X);
+  return {
+    pt: p => [center[0] + X[0] * p[0] + Y[0] * p[1] + Z[0] * p[2], center[1] + X[1] * p[0] + Y[1] * p[1] + Z[1] * p[2], center[2] + X[2] * p[0] + Y[2] * p[1] + Z[2] * p[2]],
+    dir: p => [X[0] * p[0] + Y[0] * p[1] + Z[0] * p[2], X[1] * p[0] + Y[1] * p[1] + Z[1] * p[2], X[2] * p[0] + Y[2] * p[1] + Z[2] * p[2]],
+  };
+}
+
+function petalSurface(o) {
+  const N = 48, R = new Float32Array(N + 1), Zt = new Float32Array(N + 1), PH = new Float32Array(N + 1);
+  let r = o.r0 !== undefined ? o.r0 : 0.03 * o.L, z = o.z0 || 0;
+  for (let i = 0; i <= N; i++) {
+    const u = i / N, ph = o.phi0 + o.a1 * u + o.a2 * u * u;
+    R[i] = r; Zt[i] = z; PH[i] = ph;
+    r += Math.sin(ph) * o.L / N; z += Math.cos(ph) * o.L / N;
+  }
+  const ca = Math.cos(o.az), sa = Math.sin(o.az);
+  const width = u => o.W * Math.pow(Math.sin(Math.PI * Math.pow(clamp(u, 0, 1), o.shape || 0.72)), o.taper || 0.7);
+  function pos(u, v) {
+    const uc = clamp(u, 0, 1), f = uc * N, i = Math.min(N - 1, f | 0), t = f - i;
+    const rr = R[i] + (R[i + 1] - R[i]) * t, zz = Zt[i] + (Zt[i + 1] - Zt[i]) * t, ph = PH[i] + (PH[i + 1] - PH[i]) * t;
+    const w = width(uc), nr = -Math.cos(ph), nz = Math.sin(ph), tw = o.tw * uc, ct = Math.cos(tw), st = Math.sin(tw);
+    const off = w * (-o.k * v * v + o.ruf * Math.sin(uc * o.fr + o.ph + v * 1.2) * v * v * smooth(0.15, 0.65, uc));
+    const sv = v * w, sideAmt = sv * ct - off * st, nAmt = sv * st + off * ct;
+    const rad = rr + nr * nAmt, zloc = zz + nz * nAmt, tang = sideAmt + o.bend * uc * uc * o.L;
+    return [ca * rad - sa * tang, sa * rad + ca * tang, zloc];
+  }
+  return { pos };
+}
+
+function drawPetal(fr, o, colFn, nPts, nHair, hairCol) {
+  const S = petalSurface(o);
+  for (let i = 0; i < nPts; i++) {
+    const u = Math.pow(rand(), 0.86), v = rnd(-1, 1);
+    const W = fr.pt(S.pos(u, v)), c = tintCol(colFn(u, v));
+    const sh = (0.72 + 0.36 * smooth(0, 0.35, u)) * rnd(0.84, 1.15);
+    put(PTS, W, [Math.min(1, c[0] * sh), Math.min(1, c[1] * sh), Math.min(1, c[2] * sh)], [0, 0, 0], rand(), 0);
+  }
+  for (let i = 0; i < nHair; i++) {
+    const u = 0.1 + 0.9 * rand(), v = rand() < 0.5 ? -1 : 1;
+    const P = S.pos(u, v), Q = S.pos(Math.min(1.02, u + 0.04), v * 1.3);
+    const d = norm([Q[0] - P[0] + rnd(-.3, .3), Q[1] - P[1] + rnd(-.3, .3), Q[2] - P[2] + rnd(-.3, .3)]);
+    const V = fr.dir(d).map(x => x * o.L * rnd(0.03, 0.075));
+    const W = fr.pt(P), seed = rand(), hc = tintCol(hairCol);
+    put(HAIR, W, hc, V, seed, 0); put(HAIR, W, [1, 0.96, 0.95], V, seed, 1);
+  }
+}
+
+function addStem(a, ctrl, b, rad, nPts = 650) {
+  for (let i = 0; i < nPts; i++) {
+    const t = rand(), m = 1 - t, th = rnd(0, TAU);
+    const c = [0, 1, 2].map(q => m * m * a[q] + 2 * m * t * ctrl[q] + t * t * b[q]);
+    const n = [Math.cos(th), 0, Math.sin(th)];
+    const sh = (0.3 + 0.72 * Math.max(0, n[0] * LIGHT[0] + Math.abs(n[2]) * LIGHT[2])) * rnd(0.84, 1.15);
+    put(PTS, [c[0] + n[0] * rad, c[1], c[2] + n[2] * rad], [0.2 * sh, 0.44 * sh, 0.14 * sh], [0, 0, 0], rand(), 0);
+  }
+}
+
+function addFlower(f, center, axis, scale) {
+  const fr = frame(center, axis), base = rnd(0, TAU);
+  const c1 = hexToRgb(f.c1), c2 = hexToRgb(f.c2), ctr = hexToRgb(f.center);
+  if (f.kind === 'sun') {
+    const R = 0.25 * scale;
+    for (let i = 0; i < 320; i++) {
+      const t = Math.sqrt(i / 320), th = i * GOLDEN_ANGLE, r = R * 0.65 * t, dome = R * 0.24 * (1 - t * t);
+      put(PTS, fr.pt([Math.cos(th) * r, Math.sin(th) * r, dome]), mix3(ctr, c2, t * 0.45), [0, 0, 0], rand(), 0);
+    }
+    const np = Math.min(f.petals, 18);
+    for (let i = 0; i < np; i++) {
+      drawPetal(fr, { r0: R * 0.58, z0: 0, L: R * rnd(1.05, 1.25), W: R * 0.24, az: base + i * TAU / np, phi0: 1.28, a1: 0.16, a2: 0.04, tw: rnd(-0.15, 0.15), bend: 0, k: 0.2, ruf: 0.08, fr: 10, ph: rand() * 6 },
+        u => mix3(c2, c1, smooth(0.1, 0.8, u)), 140, 5, c1);
+    }
+  } else if (f.kind === 'spider') {
+    const L = 0.40 * scale;
+    for (let i = 0; i < 6; i++) {
+      drawPetal(fr, { L, W: L * 0.075, az: base + i * TAU / 6, phi0: 0.72, a1: 2.0, a2: 1.0, tw: rnd(-0.5, 0.5), bend: 0, k: 0.22, ruf: 0.36, fr: 20, ph: rand() * 6 },
+        (u, v) => mix3(c1, c2, Math.max(u * 0.5, Math.abs(v) * 0.7)), 220, 14, c1);
+      const sa = base + i * TAU / 6 + 0.25, sl = L * 1.65;
+      const at = t => [Math.cos(sa) * sl * (0.15 * t + 0.5 * t * t), Math.sin(sa) * sl * (0.15 * t + 0.5 * t * t), sl * (0.76 * t - 0.5 * t * t * t)];
+      for (let k = 0; k < 55; k++) { const t = rand(); put(PTS, fr.pt(at(t)), tintCol(t > 0.93 ? ctr : c1), [0, 0, 0], rand(), 0); }
+    }
+  } else if (f.kind === 'lily') {
+    const L = 0.48 * scale;
+    for (let k = 0; k < 2; k++) for (let i = 0; i < 3; i++) {
+      drawPetal(fr, { L, W: L * (k ? 0.23 : 0.18), az: base + i * TAU / 3 + (k ? TAU / 6 : 0), phi0: 0.78, a1: 1.05, a2: 1.35, tw: rnd(-0.4, 0.4), bend: 0, k: 0.28, ruf: 0.16, fr: 14, ph: rand() * 6 },
+        (u, v) => mix3(c1, c2, smooth(0.35, 0.95, Math.abs(v))), 360, 14, c2);
+    }
+    for (let i = 0; i < 6; i++) {
+      const a = base + i * TAU / 6, sl = L * 0.6;
+      for (let k = 0; k < 32; k++) { const t = rand(); put(PTS, fr.pt([Math.cos(a) * sl * 0.3 * t * t, Math.sin(a) * sl * 0.3 * t * t, sl * t]), ctr, [0, 0, 0], rand(), 0); }
+    }
+  } else if (f.kind === 'rose') {
+    const R = 0.32 * scale;
+    for (let ring = 0; ring < 3; ring++) {
+      const cnt = 5 + ring * 2, L = R * (0.62 + ring * 0.22), p0 = 0.22 + ring * 0.24;
+      for (let i = 0; i < cnt; i++) {
+        drawPetal(fr, { r0: R * (0.07 + ring * 0.11), z0: -ring * 0.02, L, W: L * 0.48, az: base + i * TAU / cnt + ring * 0.4, phi0: p0, a1: 0.65, a2: 0.38, tw: 0.14, bend: 0, k: 0.45, ruf: 0.12, fr: 10, ph: rand() * 6, shape: 0.55, taper: 0.58 },
+          u => mix3(c1, c2, smooth(0.15, 0.95, u)), 135, 5, c2);
+      }
+    }
+  } else if (f.kind === 'tulip') {
+    const L = 0.44 * scale;
+    for (let i = 0; i < 6; i++) {
+      drawPetal(fr, { r0: 0.03, z0: 0, L, W: L * 0.34, az: base + i * TAU / 6, phi0: 0.36 + (i % 2) * 0.08, a1: 0.18, a2: -0.22, tw: 0, bend: 0, k: 0.55, ruf: 0.06, fr: 8, ph: 0, shape: 0.58, taper: 0.6 },
+        u => mix3(c1, c2, smooth(0.3, 1.0, u)), 260, 8, c2);
+    }
+  } else if (f.kind === 'spike') {
+    for (let s = 0; s < 3; s++) {
+      const off = [rnd(-0.07, 0.07), rnd(-0.07, 0.07), 0];
+      for (let i = 0; i < 180; i++) {
+        const t = rand(), a = t * TAU * 8 + s, r = 0.035 * (1 - 0.5 * t);
+        put(PTS, fr.pt([off[0] + Math.cos(a) * r, off[1] + Math.sin(a) * r, t * 0.55 * scale]), tintCol(mix3(c1, c2, rand())), [0, 0, 0], rand(), 0);
+      }
+    }
+  } else if (f.kind === 'lotus') {
+    const L = 0.42 * scale;
+    for (let ring = 0; ring < 2; ring++) {
+      const cnt = ring ? 8 : 6;
+      for (let i = 0; i < cnt; i++) {
+        drawPetal(fr, { r0: 0.04, z0: ring * 0.03, L: L * (ring ? 0.82 : 1), W: L * 0.26, az: base + i * TAU / cnt + ring * 0.3, phi0: ring ? 0.65 : 1.05, a1: 0.35, a2: -0.1, tw: 0, bend: 0, k: 0.42, ruf: 0.06, fr: 8, ph: 0 },
+          u => mix3(c1, c2, smooth(0.1, 0.9, u)), 180, 6, c2);
+      }
+    }
+  } else if (f.kind === 'cluster') {
+    for (let i = 0; i < 12; i++) {
+      const bp = [rnd(-0.18, 0.18), rnd(-0.18, 0.18), rnd(-0.1, 0.15)];
+      for (let k = 0; k < 28; k++) {
+        const r = rnd(0, 0.044), a = rnd(0, TAU), b = rnd(-1, 1);
+        put(PTS, fr.pt([bp[0] + r * Math.cos(a) * Math.sqrt(1 - b * b), bp[1] + r * Math.sin(a) * Math.sqrt(1 - b * b), bp[2] + r * b]), tintCol(rand() < 0.7 ? c1 : c2), [0, 0, 0], rand(), 0);
+      }
+    }
+  } else {
+    // Round 4-6 petal flowers (sakura, hibiscus, daffodil, poppy, jasmine)
+    const L = 0.36 * scale;
+    for (let i = 0; i < f.petals; i++) {
+      drawPetal(fr, { r0: 0.03, z0: 0, L, W: L * 0.42, az: base + i * TAU / f.petals, phi0: 1.15, a1: 0.22, a2: 0, tw: 0, bend: 0, k: 0.24, ruf: 0.08, fr: 8, ph: 0 },
+        u => mix3(c1, c2, smooth(0.18, 0.95, u)), 210, 6, c2);
+    }
+    for (let k = 0; k < 70; k++) {
+      const r = rnd(0, 0.055), a = rnd(0, TAU);
+      put(PTS, fr.pt([Math.cos(a) * r, Math.sin(a) * r, 0.03]), ctr, [0, 0, 0], rand(), 0);
+    }
+  }
+}
+
+function addWrappingAndRibbon() {
+  const yTop = -0.32, yBot = -2.08;
+  const P = state.paper, RB = state.ribbon;
+  // Full 360° pleated paper cone (balanced front & back)
+  for (let i = 0; i < 19000; i++) {
+    const u = rand(), th = rnd(0, TAU);
+    const pleat = 0.06 * Math.sin(th * 6 + u * 2.0) + 0.04 * Math.sin(th * 3 - 0.5);
+    const r = (0.14 + 0.88 * Math.pow(u, 0.92)) * (1 + pleat);
+    const backLift = Math.max(0, -Math.sin(th)) * 0.34 * u;
+    const y = yBot + (yTop - yBot) * u + backLift;
+    const x = r * Math.cos(th), z = r * Math.sin(th) * 0.72 - 0.04;
+    let c = mix3(P.mid, P.light, smooth(0.05, 0.85, u));
+    if (u > 0.92) c = mix3(c, P.edge, 0.8);
+    const diff = Math.max(0, Math.cos(th) * LIGHT[0] + Math.sin(th) * LIGHT[2]);
+    const sh = (0.40 + 0.68 * diff) * rnd(0.86, 1.12);
+    put(PTS, [x, y, z], [Math.min(1, c[0] * sh), Math.min(1, c[1] * sh), Math.min(1, c[2] * sh)], [0, 0, 0], rand(), 0);
+  }
+  // Ribbon band OUTSIDE the cone at every angle
+  const yRib = -1.28;
+  for (let i = 0; i < 6500; i++) {
+    const th = rnd(0, TAU), dy = rnd(-0.078, 0.078);
+    const uRib = clamp((yRib + dy - yBot) / (yTop - yBot), 0, 1);
+    const pleat = 0.06 * Math.sin(th * 6 + uRib * 2.0) + 0.04 * Math.sin(th * 3 - 0.5);
+    const r = (0.14 + 0.88 * Math.pow(uRib, 0.92)) * (1 + pleat) + 0.048;
+    put(PTS, [r * Math.cos(th), yRib + dy, r * Math.sin(th) * 0.72 - 0.04], mix3(RB.deep, RB.base, 0.5 + 0.5 * Math.cos(dy * 18)), [0, 0, 0], rand(), 0);
+  }
+  // Front bow (outside)
+  const zFront = 0.42;
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 2000; i++) {
+      const a = rand() * Math.PI, w = rnd(-0.055, 0.055);
+      put(PTS, [side * (0.04 + 0.34 * Math.sin(a)), yRib + 0.04 + 0.16 * Math.sin(a * 2) * 0.4 + w * Math.cos(a), zFront + 0.14 * Math.sin(a)], mix3(RB.base, RB.high, Math.sin(a) * 0.75), [0, 0, 0], rand(), 0);
+    }
+    for (let i = 0; i < 1400; i++) {
+      const t = rand(), w = rnd(-0.048, 0.048);
+      put(PTS, [side * (0.05 + 0.22 * t + 0.04 * Math.sin(t * 6)) + w, yRib - 0.04 - 0.52 * t, zFront - 0.02 + 0.04 * t + 0.03 * Math.sin(t * 8)], mix3(RB.deep, RB.base, 0.35 + 0.55 * (1 - t)), [0, 0, 0], rand(), 0);
+    }
+  }
+  for (let i = 0; i < 1000; i++) {
+    const a = rnd(0, TAU), r = rnd(0, 0.072);
+    put(PTS, [r * Math.cos(a), yRib + r * Math.sin(a) * 0.85, zFront + 0.03 + rnd(-0.015, 0.04)], RB.high, [0, 0, 0], rand(), 0);
+  }
+}
+
+function buildSparkles() {
+  SPK_PTS = []; SPK_HAIR = [];
+  for (let i = 0; i < 380; i++) {
+    const p = [rnd(-2.2, 2.2), rnd(-1.6, 1.9), rnd(-0.7, 0.9)];
+    const r = rand(), c = r < 0.33 ? [1, 0.9, 0.94] : r < 0.66 ? [1, 0.88, 0.25] : [1, 0.58, 0.56];
+    const d = [rnd(-0.04, 0.04), rnd(0.02, 0.08), rnd(-0.04, 0.04)], seed = rand();
+    put(SPK_PTS, p, c, d, seed, 0);
+    if (i % 4 === 0) { put(SPK_HAIR, p, c, d, seed, 0); put(SPK_HAIR, p, [1, 1, 0.96], d, seed, 1); }
+  }
+}
+
+const VS = `
+attribute vec3 aPos, aCol, aVec; attribute vec2 aSF;
+uniform mat3 uR; uniform float uT, uF, uAsp, uPs, uAlpha, uBias, uHair;
+varying vec4 vC;
+vec3 flow(vec3 p, float t){
+  return vec3(
+    sin(p.y*1.9 + t*0.55) + 0.6*sin(p.z*3.1 + p.x*1.3 + t*0.37),
+    sin(p.x*2.2 + t*0.47 + 1.7) + 0.6*sin(p.z*2.7 - t*0.41 + p.y*0.9),
+    sin(p.x*2.9 + p.y*1.1 + t*0.43) + 0.6*sin(p.y*2.5 - t*0.52));
+}
+void main(){
+  float s = aSF.x, tip = aSF.y;
+  vec3 p = aPos;
+  p += 0.028 * flow(p, uT);
+  p += 0.008 * flow(p*3.7 + 4.0, uT*1.9);
+  p += 0.003 * vec3(sin(uT*2.3 + s*90.0), cos(uT*2.9 + s*70.0), sin(uT*1.7 + s*50.0));
+  vec3 hv = aVec * uHair * (0.7 + 0.5*sin(uT*1.4 + s*40.0));
+  hv += length(aVec) * 0.4 * vec3(sin(uT*2.1 + s*61.0), cos(uT*1.7 + s*47.0), sin(uT*1.3 + s*29.0));
+  p += tip * hv;
+  vec3 q = uR * p;
+  float w = 6.2 - q.z;
+  gl_Position = vec4(q.x*uF/uAsp, (q.y + 0.24)*uF, (-q.z*0.15 - uBias)*w, w);
+  gl_PointSize = uPs * 6.0 / w;
+  vC = vec4(aCol, uAlpha * (1.0 - 0.45*tip));
+}`;
+const FS = `precision mediump float; varying vec4 vC; void main(){ gl_FragColor = vC; }`;
+function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; }
+const prog = gl.createProgram();
+gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS));
+gl.linkProgram(prog); gl.useProgram(prog);
+const loc = {}; for (const n of ['aPos', 'aCol', 'aVec', 'aSF']) loc[n] = gl.getAttribLocation(prog, n);
+const U = {}; for (const n of ['uR', 'uT', 'uF', 'uAsp', 'uPs', 'uAlpha', 'uBias', 'uHair']) U[n] = gl.getUniformLocation(prog, n);
+
+function makeBuf(arr) { const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW); return { b, n: arr.length / 11 }; }
+let B = {};
+
+function rebuild() {
+  reseed(20261225);
+  PTS = []; HAIR = [];
+  const items = [];
+  let remaining = true, round = 0;
+  while (remaining) {
+    remaining = false;
+    for (const f of FLOWER_TYPES) {
+      if ((state.counts[f.id] || 0) > round) { items.push(f); remaining = true; }
+    }
+    round++;
+  }
+  document.getElementById('cartCount').textContent = `${items.length} stem${items.length === 1 ? '' : 's'}`;
+
+  const tie = [0, -1.28, -0.04], root = [0, -2.30, -0.04];
+  items.forEach((f, i) => {
+    const slot = getArrangementSlot(i, items.length);
+    const scale = slot.s * (items.length > 14 ? 0.80 : items.length > 9 ? 0.90 : 1.0);
+    addStem([slot.p[0], slot.p[1] - 0.1, slot.p[2]], tie, [root[0] + rnd(-0.14, 0.14), root[1], root[2]], 0.02, 650);
+    addFlower(f, slot.p, slot.a, scale);
+  });
+
+  // Full 360° lush foliage collar around front, sides, and back
+  const leafCol = () => mix3([0.1, 0.27, 0.08], [0.32, 0.54, 0.18], rand());
+  for (let i = 0; i < 6; i++) {
+    const a = i * TAU / 6;
+    const x = Math.cos(a) * 0.58, z = Math.sin(a) * 0.48 - 0.04;
+    drawPetal(frame([x, -0.24, z], [x * 1.1, 0.68, z * 1.1]),
+      { L: 0.92, W: 0.22, az: a, phi0: 1.0, a1: 0.35, a2: 0.1, tw: rnd(-0.18, 0.18), bend: 0, k: 0.38, ruf: 0.06, fr: 8, ph: i },
+      leafCol, 1100, 26, [0.45, 0.62, 0.28]);
+  }
+
+  addWrappingAndRibbon();
+  buildSparkles();
+
+  for (const k of Object.keys(B)) gl.deleteBuffer(B[k].b);
+  B = { pts: makeBuf(PTS), hair: makeBuf(HAIR), spkPts: makeBuf(SPK_PTS), spkHair: makeBuf(SPK_HAIR) };
+}
+
+function bind(o) {
+  gl.bindBuffer(gl.ARRAY_BUFFER, o.b); const S = 44;
+  gl.enableVertexAttribArray(loc.aPos); gl.vertexAttribPointer(loc.aPos, 3, gl.FLOAT, false, S, 0);
+  gl.enableVertexAttribArray(loc.aCol); gl.vertexAttribPointer(loc.aCol, 3, gl.FLOAT, false, S, 12);
+  gl.enableVertexAttribArray(loc.aVec); gl.vertexAttribPointer(loc.aVec, 3, gl.FLOAT, false, S, 24);
+  gl.enableVertexAttribArray(loc.aSF); gl.vertexAttribPointer(loc.aSF, 2, gl.FLOAT, false, S, 36);
+}
+
+// Build UI
+const flowerList = document.getElementById('flowerList');
+const cardEls = {}, countEls = {};
+function syncCardUI() {
+  for (const f of FLOWER_TYPES) {
+    const n = state.counts[f.id] || 0;
+    countEls[f.id].textContent = n;
+    cardEls[f.id].classList.toggle('active', n > 0);
+  }
+}
+for (const f of FLOWER_TYPES) {
+  const card = document.createElement('div');
+  card.className = 'f-card';
+  card.dataset.name = f.name.toLowerCase();
+  card.innerHTML = `<div class="f-preview">${makeFlowerSVG(f)}</div>
+    <div class="f-name">${f.name}</div>
+    <div class="qty"><button data-d="-1">&minus;</button><span>0</span><button data-d="1">+</button></div>`;
+  const span = card.querySelector('.qty span');
+  cardEls[f.id] = card; countEls[f.id] = span;
+  card.querySelectorAll('button').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const next = clamp((state.counts[f.id] || 0) + Number(btn.dataset.d), 0, 5);
+      if (next !== state.counts[f.id]) { state.counts[f.id] = next; syncCardUI(); rebuild(); }
+    });
+  });
+  flowerList.appendChild(card);
+}
+
+document.getElementById('flowerSearch').addEventListener('input', e => {
+  const q = e.target.value.trim().toLowerCase();
+  for (const f of FLOWER_TYPES) cardEls[f.id].style.display = f.name.toLowerCase().includes(q) ? '' : 'none';
+});
+
+const arrGrid = document.getElementById('arrGrid');
+const arrBtns = [];
+for (const a of ARRANGEMENTS) {
+  const b = document.createElement('button');
+  b.className = 'arr-btn' + (a.id === state.arrangement ? ' active' : '');
+  b.textContent = a.name; b.dataset.id = a.id;
+  b.addEventListener('click', () => {
+    arrBtns.forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    state.arrangement = a.id; rebuild();
+  });
+  arrGrid.appendChild(b); arrBtns.push(b);
+}
+
+function renderSwatches(id, list, current, onPick) {
+  const el = document.getElementById(id);
+  const btns = [];
+  list.forEach(item => {
+    const b = document.createElement('button');
+    b.className = 'swatch' + (item === current ? ' active' : '');
+    b.style.background = item.hex; b.title = item.name; b.dataset.id = item.id;
+    b.addEventListener('click', () => {
+      btns.forEach(x => x.classList.remove('active'));
+      b.classList.add('active');
+      onPick(item); rebuild();
+    });
+    el.appendChild(b); btns.push(b);
+  });
+  return btns;
+}
+renderSwatches('flowerTintSwatches', FLOWER_TINTS, state.tint, v => state.tint = v);
+renderSwatches('paperSwatches', PAPER_COLORS, state.paper, v => state.paper = v);
+renderSwatches('ribbonSwatches', RIBBON_COLORS, state.ribbon, v => state.ribbon = v);
+
+const toInput = document.getElementById('toInput');
+const fromInput = document.getElementById('fromInput');
+const msgInput = document.getElementById('msgInput');
+function updateMessageUI() {
+  document.getElementById('msgText').textContent = msgInput.value || 'This is for you';
+  const to = toInput.value.trim(), fr = fromInput.value.trim();
+  const parts = [];
+  if (to) parts.push(`For ${to}`);
+  if (fr) parts.push(`From ${fr}`);
+  document.getElementById('msgMeta').textContent = parts.join(' \u00b7 ');
+}
+toInput.addEventListener('input', updateMessageUI);
+fromInput.addEventListener('input', updateMessageUI);
+msgInput.addEventListener('input', updateMessageUI);
+
+document.getElementById('btnClear').addEventListener('click', () => {
+  for (const f of FLOWER_TYPES) state.counts[f.id] = 0;
+  syncCardUI(); rebuild();
+});
+document.getElementById('btnRandom').addEventListener('click', () => {
+  for (const f of FLOWER_TYPES) state.counts[f.id] = Math.random() < 0.28 ? 1 + (Math.random() * 2 | 0) : 0;
+  syncCardUI(); rebuild();
+});
+document.getElementById('toggleUI').addEventListener('click', e => {
+  const h = document.body.classList.toggle('ui-hidden');
+  e.target.textContent = h ? 'Show UI' : 'Hide UI';
+});
+
+// Mobile tabs
+const tabView = document.getElementById('tabView');
+const tabFlowers = document.getElementById('tabFlowers');
+const tabStyle = document.getElementById('tabStyle');
+function setMobTab(which) {
+  document.body.classList.remove('mob-left', 'mob-right');
+  [tabView, tabFlowers, tabStyle].forEach(b => b.classList.remove('active'));
+  if (which === 'left') { document.body.classList.add('mob-left'); tabFlowers.classList.add('active'); }
+  else if (which === 'right') { document.body.classList.add('mob-right'); tabStyle.classList.add('active'); }
+  else tabView.classList.add('active');
+}
+tabView.addEventListener('click', () => setMobTab('view'));
+tabFlowers.addEventListener('click', () => setMobTab('left'));
+tabStyle.addEventListener('click', () => setMobTab('right'));
+
+// Gift Link (works with server.py SQLite AND falls back to stateless URL hash for Vercel!)
+const shareModal = document.getElementById('shareModal');
+const shareLink = document.getElementById('shareLink');
+let lastGiftUrl = '';
+document.getElementById('btnShare').addEventListener('click', async e => {
+  const btn = e.currentTarget;
+  btn.disabled = true;
+  const payload = {
+    counts: state.counts,
+    arrangement: state.arrangement,
+    tint: state.tint.id,
+    paper: state.paper.id,
+    ribbon: state.ribbon.id,
+    to: toInput.value.trim(),
+    from: fromInput.value.trim(),
+    message: msgInput.value.trim() || 'This is for you',
+  };
+  try {
+    const res = await fetch('/api/bouquets', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+    });
+    if (!res.ok) throw new Error('API unavailable');
+    const data = await res.json();
+    lastGiftUrl = location.origin + data.url;
+  } catch {
+    const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
+    lastGiftUrl = `${location.origin}${location.pathname}?b=${encodeURIComponent(encoded)}`;
+  } finally {
+    shareLink.value = lastGiftUrl;
+    shareModal.classList.add('open');
+    btn.disabled = false;
+  }
+});
+document.getElementById('copyBtn').addEventListener('click', () => {
+  navigator.clipboard?.writeText(shareLink.value);
+  shareLink.select();
+  document.getElementById('copyBtn').textContent = 'Copied';
+  setTimeout(() => document.getElementById('copyBtn').textContent = 'Copy', 1500);
+});
+document.getElementById('previewGift').addEventListener('click', () => { if (lastGiftUrl) location.href = lastGiftUrl; });
+document.getElementById('closeModal').addEventListener('click', () => shareModal.classList.remove('open'));
+
+function applyGiftData(data) {
+  if (!data) return;
+  if (data.counts) {
+    for (const f of FLOWER_TYPES) state.counts[f.id] = clamp(Number(data.counts[f.id] || 0), 0, 5);
+  }
+  if (data.arrangement) state.arrangement = data.arrangement;
+  state.tint = FLOWER_TINTS.find(x => x.id === data.tint) || FLOWER_TINTS[0];
+  state.paper = PAPER_COLORS.find(x => x.id === data.paper) || PAPER_COLORS[0];
+  state.ribbon = RIBBON_COLORS.find(x => x.id === data.ribbon) || RIBBON_COLORS[0];
+  toInput.value = data.to || '';
+  fromInput.value = data.from || '';
+  msgInput.value = data.message || 'This is for you';
+  syncCardUI(); updateMessageUI(); rebuild();
+}
+
+async function loadGiftIfPresent() {
+  const params = new URLSearchParams(location.search);
+  const giftId = params.get('gift');
+  const b64 = params.get('b');
+  if (!giftId && !b64) return;
+  document.body.classList.add('ui-hidden', 'gift-mode');
+  if (b64) {
+    try { applyGiftData(JSON.parse(decodeURIComponent(escape(atob(b64))))); } catch (e) { console.error(e); }
+    return;
+  }
+  try {
+    const res = await fetch(`/api/bouquets/${encodeURIComponent(giftId)}`);
+    if (!res.ok) return;
+    const { data } = await res.json();
+    applyGiftData(data);
+  } catch (e) { console.error(e); }
+}
+
+let W, H, DPR;
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight; cv.width = W * DPR; cv.height = H * DPR;
+  gl.viewport(0, 0, cv.width, cv.height);
+}
+addEventListener('resize', resize); resize();
+
+let yaw = 0, targetYaw = 0, pitch = 0, targetPitch = 0, dragging = false, lastX = 0, lastY = 0;
+cv.addEventListener('pointerdown', e => { dragging = true; lastX = e.clientX; lastY = e.clientY; cv.setPointerCapture(e.pointerId); });
+addEventListener('pointermove', e => {
+  if (!dragging) return;
+  targetYaw += (e.clientX - lastX) * 0.008;
+  targetPitch = clamp(targetPitch + (e.clientY - lastY) * 0.006, -1.25, 1.25);
+  lastX = e.clientX; lastY = e.clientY;
+});
+addEventListener('pointerup', () => dragging = false);
+addEventListener('pointercancel', () => dragging = false);
+
+let paused = false, t = 0, last = performance.now(), zoom = 1.0, targetZoom = 1.0;
+const setZoom = z => { targetZoom = clamp(z, 0.55, 2.8); };
+cv.addEventListener('wheel', e => { e.preventDefault(); setZoom(targetZoom * Math.exp(-e.deltaY * 0.0012)); }, { passive: false });
+document.getElementById('zoomIn').addEventListener('click', () => setZoom(targetZoom * 1.2));
+document.getElementById('zoomOut').addEventListener('click', () => setZoom(targetZoom / 1.2));
+document.getElementById('zoomReset').addEventListener('click', () => { setZoom(1.0); targetYaw = 0; targetPitch = 0; });
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') return;
+  if (e.key === ' ') { paused = !paused; e.preventDefault(); }
+  else if (e.key === '+' || e.key === '=') setZoom(targetZoom * 1.2);
+  else if (e.key === '-' || e.key === '_') setZoom(targetZoom / 1.2);
+  else if (e.key === '0') { setZoom(1.0); targetYaw = 0; targetPitch = 0; }
+});
+
+syncCardUI(); updateMessageUI(); rebuild(); loadGiftIfPresent();
+
+function frameLoop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!paused) t += dt;
+  yaw += (targetYaw - yaw) * 0.1; pitch += (targetPitch - pitch) * 0.1; zoom += (targetZoom - zoom) * 0.1;
+  const ay = Math.sin(t * 0.23) * 0.07 + yaw, ax = Math.sin(t * 0.17 + 1) * 0.03 + pitch;
+  const cy = Math.cos(ay), sy = Math.sin(ay), cx = Math.cos(ax), sx = Math.sin(ax);
+  const R = [cy, sx * sy, -cx * sy, 0, cx, sx, sy, -sx * cy, cx * cy];
+  const I = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  const asp = cv.width / cv.height, baseF = Math.min(6 / 2.25, 6 * asp / 2.0);
+  const basePs = Math.max(1.6, Math.min(cv.height, cv.width * 1.2) / 900 * 2.5);
+
+  gl.depthMask(true); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+  gl.uniform1f(U.uT, t); gl.uniform1f(U.uAsp, asp); gl.uniform1f(U.uHair, 1.0 + 0.45 * Math.sin(t * 0.55));
+
+  gl.uniformMatrix3fv(U.uR, false, I); gl.uniform1f(U.uF, baseF); gl.uniform1f(U.uPs, basePs);
+  gl.disable(gl.BLEND); gl.depthMask(true); gl.uniform1f(U.uAlpha, 1); gl.uniform1f(U.uBias, 0);
+  bind(B.spkPts); gl.drawArrays(gl.POINTS, 0, B.spkPts.n);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+  gl.uniform1f(U.uAlpha, 0.7); gl.uniform1f(U.uBias, 0.004);
+  bind(B.spkHair); gl.drawArrays(gl.LINES, 0, B.spkHair.n);
+
+  gl.uniformMatrix3fv(U.uR, false, R); gl.uniform1f(U.uF, baseF * zoom); gl.uniform1f(U.uPs, basePs * (0.75 + 0.25 * zoom));
+  gl.disable(gl.BLEND); gl.depthMask(true); gl.uniform1f(U.uAlpha, 1); gl.uniform1f(U.uBias, 0);
+  bind(B.pts); gl.drawArrays(gl.POINTS, 0, B.pts.n);
+  gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+  gl.uniform1f(U.uAlpha, 0.7); gl.uniform1f(U.uBias, 0.004);
+  bind(B.hair); gl.drawArrays(gl.LINES, 0, B.hair.n);
+  requestAnimationFrame(frameLoop);
+}
+requestAnimationFrame(frameLoop);
+</script>
+</body>
+</html>

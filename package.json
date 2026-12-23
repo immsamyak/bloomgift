@@ -1,0 +1,23 @@
+{
+  "name": "lily",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/divyashrma18/lily.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/divyashrma18/lily/issues"
+  },
+  "homepage": "https://github.com/divyashrma18/lily#readme",
+  "dependencies": {
+    "@upstash/redis": "^1.41.1"
+  }
+}

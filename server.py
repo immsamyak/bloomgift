@@ -1,0 +1,87 @@
+import json
+import os
+import secrets
+import sqlite3
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlparse
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DB_PATH = os.path.join(BASE_DIR, "bouquets.db")
+PORT = 8000
+
+
+def init_db():
+    with sqlite3.connect(DB_PATH) as conn:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS bouquets (
+                id TEXT PRIMARY KEY,
+                payload TEXT NOT NULL,
+                created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        """)
+        conn.commit()
+
+
+class BouquetHandler(SimpleHTTPRequestHandler):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, directory=BASE_DIR, **kwargs)
+
+    def _send_json(self, code, data):
+        body = json.dumps(data).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_OPTIONS(self):
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.end_headers()
+
+    def do_POST(self):
+        parsed = urlparse(self.path)
+        if parsed.path != "/api/bouquets":
+            return self._send_json(404, {"error": "Not found"})
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+            if length <= 0 or length > 32768:
+                return self._send_json(400, {"error": "Invalid payload size"})
+            raw = self.rfile.read(length).decode("utf-8")
+            payload = json.loads(raw)
+        except Exception:
+            return self._send_json(400, {"error": "Invalid JSON"})
+
+        bid = secrets.token_urlsafe(6).replace("_", "x").replace("-", "y")
+        with sqlite3.connect(DB_PATH) as conn:
+            conn.execute("INSERT INTO bouquets (id, payload) VALUES (?, ?)", (bid, json.dumps(payload)))
+            conn.commit()
+        return self._send_json(201, {"id": bid, "url": f"/bouquet-maker.html?gift={bid}"})
+
+    def do_GET(self):
+        parsed = urlparse(self.path)
+        if parsed.path.startswith("/api/bouquets/"):
+            bid = parsed.path.split("/api/bouquets/", 1)[1].strip()
+            if not bid:
+                return self._send_json(400, {"error": "Missing id"})
+            with sqlite3.connect(DB_PATH) as conn:
+                row = conn.execute("SELECT payload, created_at FROM bouquets WHERE id = ?", (bid,)).fetchone()
+            if not row:
+                return self._send_json(404, {"error": "Bouquet not found"})
+            return self._send_json(200, {"id": bid, "data": json.loads(row[0]), "created_at": row[1]})
+        if parsed.path == "/":
+            self.path = "/bouquet-maker.html"
+        return super().do_GET()
+
+
+if __name__ == "__main__":
+    init_db()
+    server = ThreadingHTTPServer(("0.0.0.0", PORT), BouquetHandler)
+    print(f"Bouquet server running on http://localhost:{PORT} (DB: {DB_PATH})")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        pass
