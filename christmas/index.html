@@ -1488,24 +1488,33 @@ function renderMyTreesModal() {
   const list = getSavedTrees();
   const host = document.getElementById('myTreesList');
   if (!list.length) {
-    host.innerHTML = '<p style="opacity:.68;text-align:center;padding:12px 0">No saved Wish Trees on this browser yet. Switch to <strong>Receive Gifts</strong> to create one!</p>';
+    host.innerHTML = '<p style="opacity:.68;text-align:center;padding:12px 0">No saved trees on this browser yet. Click <strong>Create Gift Link</strong> or <strong>Create Wish Tree Link</strong> to save one automatically!</p>';
     return;
   }
   host.innerHTML = '';
   list.forEach(item => {
+    const isCollect = item.mode === 'collect' || !!item.ownerUrl;
+    const openHref = isCollect && item.ownerUrl ? item.ownerUrl : item.url;
     const row = document.createElement('div');
     row.className = 'saved-tree-card';
-    row.innerHTML = `<div><strong></strong><span>Saved ${item.savedAt || ''}</span></div>
+    row.innerHTML = `<div style="min-width:0;flex:1"><strong></strong><span>${isCollect ? 'Wish Tree' : 'Gift Tree'} &middot; ${item.savedAt || ''}</span></div>
       <div class="btn-row" style="flex:0 0 auto">
-        <a class="small-btn" style="text-decoration:none;display:inline-flex;align-items:center" href="${item.ownerUrl}">Inbox</a>
-        <button class="small-btn" type="button" data-copy="${item.url}">Invite</button>
+        <a class="small-btn" style="text-decoration:none;display:inline-flex;align-items:center" href="${openHref}">${isCollect ? 'Inbox' : 'Open'}</a>
+        <button class="small-btn" type="button" data-action="copy">${isCollect ? 'Invite' : 'Copy'}</button>
+        <button class="mini-ico" type="button" title="Remove" data-action="del"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></button>
       </div>`;
-    row.querySelector('strong').textContent = item.title || 'My Wish Tree';
-    row.querySelector('button').addEventListener('click', e => {
+    row.querySelector('strong').textContent = item.title || (isCollect ? 'My Wish Tree' : 'Christmas Tree');
+    row.querySelector('[data-action="copy"]').addEventListener('click', e => {
       const full = item.url.startsWith('http') ? item.url : location.origin + item.url;
       navigator.clipboard?.writeText(full);
+      const orig = e.target.textContent;
       e.target.textContent = 'Copied';
-      setTimeout(() => e.target.textContent = 'Invite', 1400);
+      setTimeout(() => e.target.textContent = orig, 1400);
+    });
+    row.querySelector('[data-action="del"]').addEventListener('click', () => {
+      const next = getSavedTrees().filter(x => x.id !== item.id);
+      try { localStorage.setItem(MY_TREES_KEY, JSON.stringify(next)); } catch {}
+      renderMyTreesModal();
     });
     host.appendChild(row);
   });
@@ -1592,11 +1601,25 @@ document.getElementById('btnShare').addEventListener('click', async e => {
     lastTreeUrl = location.origin + data.url;
     if (data.ownerUrl) {
       ownerUrl = location.origin + data.ownerUrl;
-      saveMyTree({ id: data.id, title: state.title, url: data.url, ownerUrl: data.ownerUrl });
     }
+    saveMyTree({
+      id: data.id,
+      mode: state.mode,
+      title: state.title || (state.mode === 'collect' ? 'My Wish Tree' : 'Christmas Tree'),
+      url: data.url,
+      ownerUrl: data.ownerUrl || '',
+    });
   } catch {
     const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
-    lastTreeUrl = `${location.origin}${location.pathname}?t=${encodeURIComponent(encoded)}`;
+    const localUrl = `${location.pathname}?t=${encodeURIComponent(encoded)}`;
+    lastTreeUrl = `${location.origin}${localUrl}`;
+    saveMyTree({
+      id: `local_${Date.now()}`,
+      mode: 'send',
+      title: state.title || 'Christmas Tree',
+      url: localUrl,
+      ownerUrl: '',
+    });
   } finally {
     shareLink.value = lastTreeUrl;
     const ownerBox = document.getElementById('ownerBox');
