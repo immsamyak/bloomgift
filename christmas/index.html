@@ -475,6 +475,14 @@
         <div class="swatch-row" id="giftRibbonColors"></div>
       </div>
     </div>
+    <div>
+      <div class="sec-label" style="margin-bottom:4px">Box Shape</div>
+      <div class="pill-row" id="boxShapeOpts"></div>
+    </div>
+    <div>
+      <div class="sec-label" style="margin-bottom:4px">Spot On Tree <span style="font-size:9.5px;opacity:.7;text-transform:none">Pick placement</span></div>
+      <select id="giftSpotSelect" class="field" style="padding:7px 9px;font-size:12px;cursor:pointer;background:#0e1915;color:#fff"></select>
+    </div>
     <button class="small-cta" id="btnAddGift" type="button">Place Gift Under Tree</button>
   </div>
 
@@ -717,6 +725,26 @@ const MSG_FONTS = [
 ];
 const MSG_COLORS = ['#fff5dd', '#ffffff', '#ff98a6', '#a8f0cf', '#c4e4ff'];
 
+const BOX_SHAPES = [
+  { id: 'cube', name: 'Square', w: 0.30, h: 0.27, d: 0.30 },
+  { id: 'tall', name: 'Tall', w: 0.23, h: 0.39, d: 0.23 },
+  { id: 'wide', name: 'Wide', w: 0.39, h: 0.20, d: 0.27 },
+  { id: 'round', name: 'Round', w: 0.30, h: 0.26, d: 0.30 },
+];
+
+const GIFT_SPOTS = [
+  { id: 'front_l', name: 'Front Left', ang: -0.62, rad: 0.84, y: -1.68, scale: 1.0 },
+  { id: 'front_c', name: 'Front Center', ang: 0.0, rad: 0.90, y: -1.68, scale: 1.0 },
+  { id: 'front_r', name: 'Front Right', ang: 0.62, rad: 0.84, y: -1.68, scale: 1.0 },
+  { id: 'side_l', name: 'Left Side', ang: -1.48, rad: 0.86, y: -1.68, scale: 1.0 },
+  { id: 'side_r', name: 'Right Side', ang: 1.48, rad: 0.86, y: -1.68, scale: 1.0 },
+  { id: 'back_l', name: 'Back Left', ang: -2.42, rad: 0.86, y: -1.68, scale: 1.0 },
+  { id: 'back_c', name: 'Back Center', ang: 3.14, rad: 0.88, y: -1.68, scale: 1.0 },
+  { id: 'back_r', name: 'Back Right', ang: 2.42, rad: 0.86, y: -1.68, scale: 1.0 },
+  { id: 'bough_l', name: 'Tree Branch Left', ang: -0.52, rad: 0.90, y: -0.94, scale: 0.72 },
+  { id: 'bough_r', name: 'Tree Branch Right', ang: 0.52, rad: 0.90, y: -0.88, scale: 0.72 },
+];
+
 const state = {
   treeStyle: 'classic',
   lights: 'warm',
@@ -729,11 +757,13 @@ const state = {
   msgColor: MSG_COLORS[0],
   newBox: BOX_COLORS[0],
   newRib: RIB_COLORS[0],
+  newShape: 'cube',
+  newSpot: 'front_c',
   autoSpin: false,
   gifts: [
-    { id: 1, label: 'Open First', message: 'May your days be warm, bright, and full of laughter this Christmas.', box: '#c9243b', rib: '#f5d27a' },
-    { id: 2, label: 'Little Spark', message: 'Thank you for making every ordinary day feel magical.', box: '#1f7a56', rib: '#e8485c' },
-    { id: 3, label: 'Warm Wish', message: 'Here is to cozy nights, sweet memories, and everything ahead of us.', box: '#2c5ba8', rib: '#f8f4ee' },
+    { id: 1, label: 'Open First', message: 'May your days be warm, bright, and full of laughter this Christmas.', box: '#c9243b', rib: '#f5d27a', shape: 'cube', spot: 'front_l' },
+    { id: 2, label: 'Little Spark', message: 'Thank you for making every ordinary day feel magical.', box: '#1f7a56', rib: '#e8485c', shape: 'tall', spot: 'front_r' },
+    { id: 3, label: 'Warm Wish', message: 'Here is to cozy nights, sweet memories, and everything ahead of us.', box: '#2c5ba8', rib: '#f8f4ee', shape: 'wide', spot: 'back_c' },
   ],
 };
 const openedIds = new Set();
@@ -744,36 +774,57 @@ function put(arr, p, c, v, seed, flag) { arr.push(p[0], p[1], p[2], c[0], c[1], 
 
 const TREE_BASE_Y = -1.68;
 
-function addGiftBox3D(cx, cy, cz, w, h, d, yawAngle, boxHex, ribHex) {
+function addGiftBox3D(cx, cy, cz, w, h, d, yawAngle, boxHex, ribHex, shape = 'cube') {
   const bRgb = hexToRgb(boxHex), rRgb = hexToRgb(ribHex);
   const cosY = Math.cos(yawAngle), sinY = Math.sin(yawAngle);
   const rot = (x, y, z) => [cx + x * cosY - z * sinY, cy + y, cz + x * sinY + z * cosY];
 
-  // Sample all 6 faces
-  const nFace = 260;
-  for (let face = 0; face < 6; face++) {
-    for (let i = 0; i < nFace; i++) {
-      const u = rnd(-0.5, 0.5), v = rnd(-0.5, 0.5);
-      let x, y, z, n, isRib = false;
-      if (face === 0) { x = u * w; y = v * h + h * 0.5; z = d * 0.5; n = [0, 0, 1]; isRib = Math.abs(u) < 0.14 || Math.abs(v) < 0.14; }
-      else if (face === 1) { x = u * w; y = v * h + h * 0.5; z = -d * 0.5; n = [0, 0, -1]; isRib = Math.abs(u) < 0.14 || Math.abs(v) < 0.14; }
-      else if (face === 2) { x = w * 0.5; y = v * h + h * 0.5; z = u * d; n = [1, 0, 0]; isRib = Math.abs(u) < 0.14 || Math.abs(v) < 0.14; }
-      else if (face === 3) { x = -w * 0.5; y = v * h + h * 0.5; z = u * d; n = [-1, 0, 0]; isRib = Math.abs(u) < 0.14 || Math.abs(v) < 0.14; }
-      else if (face === 4) { x = u * w; y = h; z = v * d; n = [0, 1, 0]; isRib = Math.abs(u) < 0.14 || Math.abs(v) < 0.14; }
-      else { x = u * w; y = 0; z = v * d; n = [0, -1, 0]; }
-      const rn = [n[0] * cosY - n[2] * sinY, n[1], n[0] * sinY + n[2] * cosY];
-      const diff = Math.max(0, rn[0] * LIGHT[0] + rn[1] * LIGHT[1] + rn[2] * LIGHT[2]);
+  if (shape === 'round') {
+    const rad = w * 0.52;
+    // Cylinder side
+    for (let i = 0; i < 1100; i++) {
+      const th = rnd(0, TAU), v = rand();
+      const isRib = Math.abs(Math.sin(th * 2)) < 0.16;
+      const diff = Math.max(0, Math.cos(th) * LIGHT[0] + Math.sin(th) * LIGHT[2]);
       const sh = (0.48 + 0.65 * diff) * rnd(0.88, 1.12);
       const col = isRib ? rRgb : bRgb;
-      put(PTS, rot(x, y, z), [clamp(col[0] * sh), clamp(col[1] * sh), clamp(col[2] * sh)], [0, 0, 0], rand(), 0);
+      put(PTS, rot(Math.cos(th) * rad, v * h, Math.sin(th) * rad), [clamp(col[0] * sh), clamp(col[1] * sh), clamp(col[2] * sh)], [0, 0, 0], rand(), 0);
+    }
+    // Lid top
+    for (let i = 0; i < 420; i++) {
+      const th = rnd(0, TAU), rr = Math.sqrt(rand()) * rad * 1.04;
+      const lx = Math.cos(th) * rr, lz = Math.sin(th) * rr;
+      const isRib = Math.abs(lx) < rad * 0.18 || Math.abs(lz) < rad * 0.18;
+      const col = isRib ? rRgb : bRgb.map(x => clamp(x * 1.12));
+      put(PTS, rot(lx, h, lz), col, [0, 0, 0], rand(), 0);
+    }
+  } else {
+    // Sample all 6 faces of cube / tall / wide box
+    const nFace = 260;
+    for (let face = 0; face < 6; face++) {
+      for (let i = 0; i < nFace; i++) {
+        const u = rnd(-0.5, 0.5), v = rnd(-0.5, 0.5);
+        let x, y, z, n, isRib = false;
+        if (face === 0) { x = u * w; y = v * h + h * 0.5; z = d * 0.5; n = [0, 0, 1]; isRib = Math.abs(u) < 0.14 || Math.abs(v) < 0.14; }
+        else if (face === 1) { x = u * w; y = v * h + h * 0.5; z = -d * 0.5; n = [0, 0, -1]; isRib = Math.abs(u) < 0.14 || Math.abs(v) < 0.14; }
+        else if (face === 2) { x = w * 0.5; y = v * h + h * 0.5; z = u * d; n = [1, 0, 0]; isRib = Math.abs(u) < 0.14 || Math.abs(v) < 0.14; }
+        else if (face === 3) { x = -w * 0.5; y = v * h + h * 0.5; z = u * d; n = [-1, 0, 0]; isRib = Math.abs(u) < 0.14 || Math.abs(v) < 0.14; }
+        else if (face === 4) { x = u * w; y = h; z = v * d; n = [0, 1, 0]; isRib = Math.abs(u) < 0.14 || Math.abs(v) < 0.14; }
+        else { x = u * w; y = 0; z = v * d; n = [0, -1, 0]; }
+        const rn = [n[0] * cosY - n[2] * sinY, n[1], n[0] * sinY + n[2] * cosY];
+        const diff = Math.max(0, rn[0] * LIGHT[0] + rn[1] * LIGHT[1] + rn[2] * LIGHT[2]);
+        const sh = (0.48 + 0.65 * diff) * rnd(0.88, 1.12);
+        const col = isRib ? rRgb : bRgb;
+        put(PTS, rot(x, y, z), [clamp(col[0] * sh), clamp(col[1] * sh), clamp(col[2] * sh)], [0, 0, 0], rand(), 0);
+      }
     }
   }
-  // Cute bow loops on top of each box
+  // Bow loops on top of every box
   for (const side of [-1, 1]) {
     for (let i = 0; i < 120; i++) {
       const a = rand() * Math.PI;
       const bx = side * Math.sin(a) * w * 0.28;
-      const by = h + 0.02 + Math.sin(a) * h * 0.28;
+      const by = h + 0.02 + Math.sin(a) * Math.min(h, 0.28) * 0.34;
       const bz = rnd(-0.02, 0.02);
       put(PTS, rot(bx, by, bz), rRgb.map(v => clamp(v * 1.15)), [0, 0, 0], rand(), 0);
     }
@@ -891,18 +942,15 @@ function buildTreeScene() {
     put(HAIR, [0, sy, 0], [1.0, 0.98, 0.85], d, seed, 1);
   }
 
-  // 6) Wrapped 3D Clickable Gift Boxes around the base of the tree
-  const ng = state.gifts.length;
+  // 6) Wrapped 3D Clickable Gift Boxes at each chosen spot & shape
   state.gifts.forEach((g, i) => {
-    const ang = ng === 1 ? 0.2 : (i / ng) * TAU + 0.35;
-    const rad = ng <= 5 ? 0.76 + (i % 2) * 0.12 : 0.72 + (i % 3) * 0.18;
-    const cx = Math.sin(ang) * rad;
-    const cz = Math.cos(ang) * rad;
-    const w = 0.28 + (i % 3) * 0.04;
-    const h = 0.22 + ((i + 1) % 3) * 0.05;
-    const d = 0.26 + (i % 2) * 0.04;
-    addGiftBox3D(cx, TREE_BASE_Y, cz, w, h, d, ang + 0.25, g.box, g.rib);
-    giftPositions.push({ gift: g, x: cx, y: TREE_BASE_Y + h * 0.65, z: cz });
+    const spot = GIFT_SPOTS.find(s => s.id === g.spot) || GIFT_SPOTS[i % GIFT_SPOTS.length];
+    const shp = BOX_SHAPES.find(s => s.id === g.shape) || BOX_SHAPES[0];
+    const cx = Math.sin(spot.ang) * spot.rad;
+    const cz = Math.cos(spot.ang) * spot.rad;
+    const w = shp.w * spot.scale, h = shp.h * spot.scale, d = shp.d * spot.scale;
+    addGiftBox3D(cx, spot.y, cz, w, h, d, spot.ang + 0.18, g.box, g.rib, shp.id);
+    giftPositions.push({ gift: g, idx: i, x: cx, y: spot.y + h * 0.65, z: cz });
   });
 
   // 7) Edge-to-edge falling snow layer
@@ -959,13 +1007,16 @@ function rebuild() {
   for (const k of Object.keys(B)) gl.deleteBuffer(B[k].b);
   B = { pts: makeBuf(PTS), hair: makeBuf(HAIR), snow: makeBuf(SNOW_PTS) };
 
-  // Build clickable hotspot pills synced to 3D gift positions
+  // Build mystery clickable hotspot pills synced to 3D gift positions (NO spoilers on tree!)
   hotspotsEl.innerHTML = '';
   hotspotEls = giftPositions.map(gp => {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'g-spot' + (openedIds.has(gp.gift.id) ? ' opened' : '');
-    btn.innerHTML = `<span class="g-dot" style="background:${gp.gift.box};color:${gp.gift.box}"></span>${gp.gift.label}`;
+    const isOpened = openedIds.has(gp.gift.id);
+    btn.className = 'g-spot' + (isOpened ? ' opened' : '');
+    const labelText = isOpened ? 'Opened' : `Gift ${gp.idx + 1}`;
+    btn.innerHTML = `<span class="g-dot" style="background:${gp.gift.box};color:${gp.gift.box}"></span>${labelText}`;
+    btn.title = isOpened ? 'Tap to read again' : 'Tap to unwrap this gift';
     btn.addEventListener('click', () => openGiftModal(gp.gift));
     hotspotsEl.appendChild(btn);
     return { el: btn, gp };
@@ -1040,7 +1091,12 @@ bigGiftBtn.addEventListener('click', () => {
       burstConfetti(activeUnwrapGift.box);
       openedIds.add(activeUnwrapGift.id);
       syncGiftListUI();
-      hotspotEls.forEach(h => { if (h.gp.gift.id === activeUnwrapGift.id) h.el.classList.add('opened'); });
+      hotspotEls.forEach(h => {
+        if (h.gp.gift.id === activeUnwrapGift.id) {
+          h.el.classList.add('opened');
+          h.el.innerHTML = `<span class="g-dot" style="background:${activeUnwrapGift.box};color:${activeUnwrapGift.box}"></span>Opened`;
+        }
+      });
     }
   }, 420);
 });
@@ -1053,9 +1109,17 @@ function syncGiftListUI() {
   document.getElementById('giftTotalText').textContent = `${n} gift${n === 1 ? '' : 's'}`;
   document.getElementById('giftProgressText').textContent = `${openedIds.size} / ${n} gifts opened`;
 
+  const spotSel = document.getElementById('giftSpotSelect');
+  if (spotSel) {
+    const used = new Set(state.gifts.map(g => g.spot));
+    spotSel.innerHTML = GIFT_SPOTS.map(s => `<option value="${s.id}" ${s.id === state.newSpot ? 'selected' : ''}>${s.name}${used.has(s.id) ? ' (taken)' : ''}</option>`).join('');
+  }
+
   const host = document.getElementById('giftList');
   host.innerHTML = '';
   state.gifts.forEach(g => {
+    const spotObj = GIFT_SPOTS.find(s => s.id === g.spot);
+    const shpObj = BOX_SHAPES.find(s => s.id === g.shape);
     const card = document.createElement('div');
     card.className = 'g-card';
     card.innerHTML = `${makeGiftSVG(g.box, g.rib)}
@@ -1065,7 +1129,7 @@ function syncGiftListUI() {
         <button class="mini-ico" type="button" title="Remove gift"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg></button>
       </div>`;
     card.querySelector('.g-info strong').textContent = g.label;
-    card.querySelector('.g-info span').textContent = g.message;
+    card.querySelector('.g-info span').textContent = `${spotObj ? spotObj.name : 'Under Tree'} \u00b7 ${shpObj ? shpObj.name : 'Square'}`;
     const btns = card.querySelectorAll('button');
     btns[0].addEventListener('click', () => openGiftModal(g));
     btns[1].addEventListener('click', () => {
@@ -1096,11 +1160,32 @@ makeSwatches('giftBoxColors', BOX_COLORS, state.newBox, v => state.newBox = v);
 makeSwatches('giftRibbonColors', RIB_COLORS, state.newRib, v => state.newRib = v);
 const msgColorBtns = makeSwatches('msgColorSwatches', MSG_COLORS, state.msgColor, v => { state.msgColor = v; updateHeadlineUI(); });
 
+const boxShapeBtns = [];
+BOX_SHAPES.forEach(sh => {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'opt-pill' + (sh.id === state.newShape ? ' active' : '');
+  b.textContent = sh.name;
+  b.addEventListener('click', () => {
+    boxShapeBtns.forEach(x => x.classList.remove('active'));
+    b.classList.add('active');
+    state.newShape = sh.id;
+  });
+  document.getElementById('boxShapeOpts').appendChild(b); boxShapeBtns.push(b);
+});
+
+document.getElementById('giftSpotSelect').addEventListener('change', e => {
+  state.newSpot = e.target.value;
+});
+
 document.getElementById('btnAddGift').addEventListener('click', () => {
   if (state.gifts.length >= 10) { alert('You can place up to 10 gifts under the tree!'); return; }
   const label = document.getElementById('giftLabelInput').value.trim() || `Gift #${state.gifts.length + 1}`;
   const message = document.getElementById('giftMsgInput').value.trim() || 'Wishing you a joyful Christmas!';
-  state.gifts.push({ id: Date.now() + Math.random(), label, message, box: state.newBox, rib: state.newRib });
+  const chosenSpot = document.getElementById('giftSpotSelect').value || state.newSpot;
+  state.gifts.push({ id: Date.now() + Math.random(), label, message, box: state.newBox, rib: state.newRib, shape: state.newShape, spot: chosenSpot });
+  const used = new Set(state.gifts.map(g => g.spot));
+  const nextFree = GIFT_SPOTS.find(s => !used.has(s.id));
+  if (nextFree) state.newSpot = nextFree.id;
   document.getElementById('giftLabelInput').value = '';
   document.getElementById('giftMsgInput').value = '';
   rebuild();
@@ -1224,7 +1309,7 @@ document.getElementById('btnShare').addEventListener('click', async e => {
   const payload = {
     treeStyle: state.treeStyle, lights: state.lights, snow: state.snow, ornaments: state.ornaments,
     title: state.title, to: state.to, from: state.from, msgFont: state.msgFont, msgColor: state.msgColor,
-    gifts: state.gifts.map(({ id, label, message, box, rib }) => ({ id, label, message, box, rib })),
+    gifts: state.gifts.map(({ id, label, message, box, rib, shape, spot }) => ({ id, label, message, box, rib, shape, spot })),
   };
   try {
     const res = await fetch('/api/trees', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
