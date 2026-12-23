@@ -169,6 +169,25 @@
   .gift-mode .gift-own-btn{display:inline-flex;align-items:center;gap:6px}
   .gift-mode #toggleUI,.gift-mode .mobile-tabs{display:none!important}
 
+  .not-found{
+    position:fixed;inset:0;z-index:20;background:radial-gradient(circle at 50% 40%,#1d1018 0%,#060407 72%);
+    display:none;align-items:center;justify-content:center;padding:24px;text-align:center;
+  }
+  .not-found.open{display:flex}
+  .not-found-card{
+    max-width:400px;width:100%;padding:28px 24px;border-radius:20px;
+    background:rgba(24,14,21,0.85);border:1px solid rgba(255,215,228,0.22);
+    box-shadow:0 16px 48px rgba(0,0,0,0.65);display:flex;flex-direction:column;gap:14px;align-items:center;
+  }
+  .not-found-card h2{margin:0;font-family:Georgia,serif;font-style:italic;font-size:1.55rem;font-weight:400;color:#fff0f4}
+  .not-found-card p{margin:0;font-size:13.5px;color:rgba(255,224,234,0.72);line-height:1.5}
+  .not-found-card a{
+    margin-top:4px;display:inline-flex;align-items:center;justify-content:center;
+    padding:11px 22px;border-radius:999px;text-decoration:none;
+    background:linear-gradient(135deg,#e84a78,#f09848);color:#fff;
+    font-size:12.5px;font-weight:600;letter-spacing:0.08em;text-transform:uppercase;
+  }
+
   /* Tablet & Mobile Responsive */
   @media(max-width:960px){
     .mobile-tabs{display:flex}
@@ -246,6 +265,14 @@
   <button id="zoomOut" title="Zoom out">&minus;</button>
   <button id="zoomReset" class="txt" title="Reset view">Reset</button>
   <button id="zoomIn" title="Zoom in">+</button>
+</div>
+
+<div class="not-found" id="notFoundOverlay" role="dialog" aria-label="Gift not found">
+  <div class="not-found-card">
+    <h2>Gift link not found</h2>
+    <p>This bouquet link is invalid or may have expired. You can create a fresh 3D bouquet to share instead.</p>
+    <a href="/bouquet-maker.html">Create Your Own Bouquet</a>
+  </div>
 </div>
 
 <div class="modal-bg" id="shareModal">
@@ -884,6 +911,11 @@ function applyGiftData(data) {
   syncCardUI(); updateMessageUI(); rebuild();
 }
 
+function showGiftNotFound() {
+  document.getElementById('notFoundOverlay').classList.add('open');
+  document.body.classList.add('ui-hidden', 'gift-mode');
+}
+
 async function loadGiftIfPresent() {
   const params = new URLSearchParams(location.search);
   const giftId = params.get('gift');
@@ -891,15 +923,25 @@ async function loadGiftIfPresent() {
   if (!giftId && !b64) return;
   document.body.classList.add('ui-hidden', 'gift-mode');
   if (b64) {
-    try { applyGiftData(JSON.parse(decodeURIComponent(escape(atob(b64))))); } catch (e) { console.error(e); }
+    try {
+      const parsed = JSON.parse(decodeURIComponent(escape(atob(b64))));
+      if (!parsed || typeof parsed !== 'object' || !parsed.counts) { showGiftNotFound(); return; }
+      applyGiftData(parsed);
+    } catch (e) {
+      showGiftNotFound();
+    }
     return;
   }
+  if (!/^[A-Za-z0-9_-]{4,32}$/.test(giftId)) { showGiftNotFound(); return; }
   try {
     const res = await fetch(`/api/bouquets/${encodeURIComponent(giftId)}`);
-    if (!res.ok) return;
-    const { data } = await res.json();
-    applyGiftData(data);
-  } catch (e) { console.error(e); }
+    if (!res.ok) { showGiftNotFound(); return; }
+    const json = await res.json();
+    if (!json || !json.data || typeof json.data !== 'object') { showGiftNotFound(); return; }
+    applyGiftData(json.data);
+  } catch (e) {
+    showGiftNotFound();
+  }
 }
 
 let W, H, DPR;
