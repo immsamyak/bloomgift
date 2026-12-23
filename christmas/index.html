@@ -83,6 +83,22 @@
   .owner-box{display:none;flex-direction:column;gap:6px;padding:10px;border-radius:12px;background:rgba(240,196,108,0.08);border:1px solid rgba(240,196,108,0.3)}
   .owner-box.open{display:flex}
   .owner-box span{font-size:11px;color:#ffe6b0;font-weight:600;letter-spacing:0.06em;text-transform:uppercase}
+  .owner-unlock-btn{
+    position:fixed;top:16px;right:192px;z-index:12;display:none;
+    padding:9px 15px;border-radius:999px;border:1px solid rgba(240,196,108,0.45);
+    background:rgba(28,22,10,0.82);backdrop-filter:blur(12px);
+    color:#ffe6b0;font-size:12px;font-weight:600;cursor:pointer;align-items:center;gap:6px;
+  }
+  .owner-unlock-btn:hover{background:rgba(217,154,50,0.3)}
+  .can-unlock .owner-unlock-btn{display:inline-flex}
+  .pass-wrap{display:none;flex-direction:column;gap:6px}
+  .collect-creator .pass-wrap{display:flex}
+  .saved-tree-card{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:10px 12px;border-radius:12px;background:rgba(255,255,255,0.045);border:1px solid rgba(245,214,158,0.16);
+  }
+  .saved-tree-card strong{display:block;font-size:13px;color:#fff}
+  .saved-tree-card span{display:block;font-size:11px;color:var(--muted)}
 
   /* Glowing frosted circular pedestal under the tree */
   .pedestal{
@@ -461,6 +477,10 @@
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M12 2a3 3 0 0 1 3 3c0 1.4-1 2.7-3 4-2-1.3-3-2.6-3-4a3 3 0 0 1 3-3zm0 20a3 3 0 0 1-3-3c0-1.4 1-2.7 3-4 2 1.3 3 2.6 3 4a3 3 0 0 1-3 3z"/></svg>
       Bouquets
     </a>
+    <button type="button" id="navMyTrees">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 21a9 9 0 1 0-9-9"/><path d="M3 3v6h6M12 7v5l3 2"/></svg>
+      My Trees
+    </button>
     <button type="button" id="navShare">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18M12 8c-1.5-3-5-3-5-1s3.5 1 5 1zm0 0c1.5-3 5-3 5-1s-3.5 1-5 1z"/></svg>
       Share Tree
@@ -485,6 +505,10 @@
   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18"/></svg>
   <span id="giftProgressText">0 / 3 gifts opened</span>
 </div>
+<button class="owner-unlock-btn" id="btnOpenUnlock" type="button">
+  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+  Owner? Unlock
+</button>
 <a class="gift-own-btn" href="/christmas/index.html">Make your own tree</a>
 
 <div class="mobile-tabs">
@@ -580,6 +604,10 @@
           <button type="button" class="active" data-mode="send">Send Gifts</button>
           <button type="button" data-mode="collect">Receive Gifts</button>
         </div>
+      </div>
+      <div class="pass-wrap">
+        <div class="sec-label">Recovery Passcode <span style="font-size:9.5px;opacity:.7;text-transform:none">Optional</span></div>
+        <input id="ownerPassInput" class="field" type="password" maxlength="32" placeholder="4+ chars to unlock if link lost">
       </div>
       <div>
         <div class="sec-label">Tree Style</div>
@@ -702,6 +730,32 @@
       <button class="small-btn" id="previewGift" type="button">Open Receiver View</button>
       <button class="small-btn" data-close="shareModal" type="button">Done</button>
     </div>
+  </div>
+</div>
+
+<!-- MY TREES MODAL (localStorage auto-saved inbox!) -->
+<div class="modal-bg" id="myTreesModal">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>My Saved Wish Trees</h3>
+      <button class="icon-btn" data-close="myTreesModal" aria-label="Close">&times;</button>
+    </div>
+    <p>Trees you created or unlocked on this browser are saved here automatically so you never lose your inbox.</p>
+    <div id="myTreesList" style="display:flex;flex-direction:column;gap:8px;max-height:260px;overflow-y:auto"></div>
+  </div>
+</div>
+
+<!-- OWNER PASSCODE UNLOCK MODAL -->
+<div class="modal-bg" id="unlockModal">
+  <div class="modal" style="max-width:380px">
+    <div class="modal-head">
+      <h3>Unlock Your Wish Tree</h3>
+      <button class="icon-btn" data-close="unlockModal" aria-label="Close">&times;</button>
+    </div>
+    <p>Enter the secret passcode you set when creating this tree to unwrap and read every message.</p>
+    <input id="unlockPassInput" class="field" type="password" maxlength="32" placeholder="Secret passcode">
+    <div id="unlockError" style="display:none;color:#ff8ea0;font-size:12px"></div>
+    <button class="small-cta" id="btnSubmitUnlock" type="button">Unlock Messages</button>
   </div>
 </div>
 
@@ -1420,6 +1474,77 @@ function randomizeTheme() {
 }
 document.getElementById('topSurprise').addEventListener('click', randomizeTheme);
 document.getElementById('btnSparkleMix').addEventListener('click', randomizeTheme);
+// Auto-save "My Trees" in localStorage
+const MY_TREES_KEY = 'evergift_my_trees';
+function getSavedTrees() {
+  try { return JSON.parse(localStorage.getItem(MY_TREES_KEY) || '[]'); } catch { return []; }
+}
+function saveMyTree(entry) {
+  const list = getSavedTrees().filter(x => x.id !== entry.id);
+  list.unshift({ ...entry, savedAt: new Date().toLocaleDateString() });
+  try { localStorage.setItem(MY_TREES_KEY, JSON.stringify(list.slice(0, 20))); } catch {}
+}
+function renderMyTreesModal() {
+  const list = getSavedTrees();
+  const host = document.getElementById('myTreesList');
+  if (!list.length) {
+    host.innerHTML = '<p style="opacity:.68;text-align:center;padding:12px 0">No saved Wish Trees on this browser yet. Switch to <strong>Receive Gifts</strong> to create one!</p>';
+    return;
+  }
+  host.innerHTML = '';
+  list.forEach(item => {
+    const row = document.createElement('div');
+    row.className = 'saved-tree-card';
+    row.innerHTML = `<div><strong></strong><span>Saved ${item.savedAt || ''}</span></div>
+      <div class="btn-row" style="flex:0 0 auto">
+        <a class="small-btn" style="text-decoration:none;display:inline-flex;align-items:center" href="${item.ownerUrl}">Inbox</a>
+        <button class="small-btn" type="button" data-copy="${item.url}">Invite</button>
+      </div>`;
+    row.querySelector('strong').textContent = item.title || 'My Wish Tree';
+    row.querySelector('button').addEventListener('click', e => {
+      const full = item.url.startsWith('http') ? item.url : location.origin + item.url;
+      navigator.clipboard?.writeText(full);
+      e.target.textContent = 'Copied';
+      setTimeout(() => e.target.textContent = 'Invite', 1400);
+    });
+    host.appendChild(row);
+  });
+}
+document.getElementById('navMyTrees').addEventListener('click', () => {
+  renderMyTreesModal();
+  document.getElementById('myTreesModal').classList.add('open');
+});
+
+// Owner Passcode Unlock Flow
+document.getElementById('btnOpenUnlock').addEventListener('click', () => {
+  document.getElementById('unlockError').style.display = 'none';
+  document.getElementById('unlockPassInput').value = '';
+  document.getElementById('unlockModal').classList.add('open');
+});
+document.getElementById('btnSubmitUnlock').addEventListener('click', async () => {
+  const errEl = document.getElementById('unlockError');
+  const pw = document.getElementById('unlockPassInput').value.trim();
+  if (!pw) { errEl.textContent = 'Please enter your passcode.'; errEl.style.display = 'block'; return; }
+  errEl.style.display = 'none';
+  try {
+    const res = await fetch(`/api/trees/${encodeURIComponent(state.boardId)}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'unlock', passcode: pw }),
+    });
+    const json = await res.json();
+    if (!res.ok) { errEl.textContent = json.error || 'Incorrect passcode'; errEl.style.display = 'block'; return; }
+    state.isOwner = true; state.isBoardVisitor = false;
+    document.body.classList.remove('collect-visitor', 'can-unlock');
+    document.body.classList.add('ui-hidden', 'gift-mode');
+    saveMyTree({ id: state.boardId, title: json.data?.title || 'My Wish Tree', url: `/christmas/index.html?board=${state.boardId}`, ownerUrl: json.ownerUrl });
+    history.replaceState(null, '', json.ownerUrl);
+    applyTreeData(json.data);
+    document.getElementById('unlockModal').classList.remove('open');
+  } catch {
+    errEl.textContent = 'Could not verify passcode right now.'; errEl.style.display = 'block';
+  }
+});
+
 document.getElementById('navDecorate').addEventListener('click', () => document.body.classList.remove('ui-hidden'));
 document.getElementById('navShare').addEventListener('click', () => document.getElementById('btnShare').click());
 document.getElementById('topPreviewBtn').addEventListener('click', () => document.body.classList.toggle('ui-hidden'));
@@ -1454,6 +1579,7 @@ document.getElementById('btnShare').addEventListener('click', async e => {
   const btn = e.currentTarget; btn.disabled = true;
   const payload = {
     mode: state.mode,
+    ownerPasscode: state.mode === 'collect' ? document.getElementById('ownerPassInput').value.trim() : undefined,
     treeStyle: state.treeStyle, lights: state.lights, snow: state.snow, ornaments: state.ornaments,
     title: state.title, to: state.to, from: state.from, msgFont: state.msgFont, msgColor: state.msgColor,
     gifts: state.mode === 'collect' ? [] : state.gifts.map(({ id, label, message, box, rib, shape, spot, pos, ang }) => ({ id, label, message, box, rib, shape, spot, pos, ang })),
@@ -1464,7 +1590,10 @@ document.getElementById('btnShare').addEventListener('click', async e => {
     if (!res.ok) throw new Error('API unavailable');
     const data = await res.json();
     lastTreeUrl = location.origin + data.url;
-    if (data.ownerUrl) ownerUrl = location.origin + data.ownerUrl;
+    if (data.ownerUrl) {
+      ownerUrl = location.origin + data.ownerUrl;
+      saveMyTree({ id: data.id, title: state.title, url: data.url, ownerUrl: data.ownerUrl });
+    }
   } catch {
     const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
     lastTreeUrl = `${location.origin}${location.pathname}?t=${encodeURIComponent(encoded)}`;
@@ -1556,6 +1685,7 @@ async function loadTreeIfPresent() {
       // Friend visiting a public Wish Tree to hang a gift anywhere on it!
       state.isBoardVisitor = true;
       document.body.classList.add('collect-visitor');
+      if (json.data?.hasPasscode) document.body.classList.add('can-unlock');
       document.getElementById('leftTitle').textContent = 'Leave a Gift';
       document.getElementById('leftSub').textContent = 'Tap ANY spot on the 3D tree, then write your note!';
       document.getElementById('giftLabelInput').style.display = 'none';

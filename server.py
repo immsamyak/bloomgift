@@ -1,3 +1,5 @@
+import hashlib
+import hmac
 import json
 import os
 import secrets
@@ -8,6 +10,16 @@ from urllib.parse import urlparse, parse_qs
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(BASE_DIR, "bouquets.db")
 PORT = 8000
+
+
+def hash_passcode(passcode, salt):
+    return hashlib.sha256(f"{salt}:{passcode}".encode("utf-8")).hexdigest()
+
+
+def strip_secrets(record):
+    safe = {k: v for k, v in record.items() if k not in ("ownerKey", "passSalt", "passHash")}
+    safe["hasPasscode"] = bool(record.get("passHash"))
+    return safe
 
 
 def init_db():
@@ -58,7 +70,7 @@ class BouquetHandler(SimpleHTTPRequestHandler):
             tid = parsed.path.split("/api/trees/", 1)[1].strip()
             try:
                 length = int(self.headers.get("Content-Length", "0"))
-                gift = json.loads(self.rfile.read(length).decode("utf-8"))
+                body = json.loads(self.rfile.read(length).decode("utf-8"))
             except Exception:
                 return self._send_json(400, {"error": "Invalid JSON"})
             with sqlite3.connect(DB_PATH) as conn:
@@ -66,6 +78,18 @@ class BouquetHandler(SimpleHTTPRequestHandler):
                 if not row:
                     return self._send_json(404, {"error": "Tree not found"})
                 record = json.loads(row[0])
+                if body.get("action") == "unlock":
+                    if record.get("mode") != "collect" or not record.get("passHash") or not record.get("passSalt"):
+                        return self._send_json(403, {"error": "No owner passcode is set for this tree"})
+                    pw = str(body.get("passcode", "")).strip()
+                    if not pw or not hmac.compare_digest(hash_passcode(pw, record["passSalt"]), record["passHash"]):
+                        return self._send_json(401, {"error": "Incorrect passcode"})
+                    return self._send_json(200, {
+                        "ok": True,
+                        "isOwner": True,
+                        "ownerUrl": f"/christmas/index.html?board={tid}&owner={record['ownerKey']}",
+                        "data": strip_secrets(record),
+                    })
                 if record.get("mode") != "collect":
                     return self._send_json(403, {"error": "This tree does not accept new gifts"})
                 gifts = record.setdefault("gifts", [])
@@ -73,15 +97,15 @@ class BouquetHandler(SimpleHTTPRequestHandler):
                     return self._send_json(409, {"error": "Tree is full"})
                 clean = {
                     "id": secrets.token_hex(4),
-                    "label": str(gift.get("label", "Gift"))[:28],
-                    "from": str(gift.get("from", "A friend"))[:32],
-                    "message": str(gift.get("message", ""))[:240],
-                    "box": str(gift.get("box", "#c9243b"))[:12],
-                    "rib": str(gift.get("rib", "#f5d27a"))[:12],
-                    "shape": str(gift.get("shape", "cube"))[:12],
-                    "spot": gift.get("spot"),
-                    "pos": gift.get("pos"),
-                    "ang": gift.get("ang", 0),
+                    "label": str(body.get("label", "Gift"))[:28],
+                    "from": str(body.get("from", "A friend"))[:32],
+                    "message": str(body.get("message", ""))[:240],
+                    "box": str(body.get("box", "#c9243b"))[:12],
+                    "rib": str(body.get("rib", "#f5d27a"))[:12],
+                    "shape": str(body.get("shape", "cube"))[:12],
+                    "spot": body.get("spot"),
+                    "pos": body.get("pos"),
+                    "ang": body.get("ang", 0),
                 }
                 gifts.append(clean)
                 conn.execute("UPDATE trees SET payload = ? WHERE id = ?", (json.dumps(record), tid))
@@ -103,13 +127,19 @@ class BouquetHandler(SimpleHTTPRequestHandler):
         table = "trees" if parsed.path == "/api/trees" else "bouquets"
         if table == "trees" and payload.get("mode") == "collect":
             owner_key = secrets.token_urlsafe(8).replace("_", "x").replace("-", "y")
+            raw_pass = str(payload.pop("ownerPasscode", "")).strip()
             payload["ownerKey"] = owner_key
+            if 4 <= len(raw_pass) <= 32:
+                salt = secrets.token_hex(8)
+                payload["passSalt"] = salt
+                payload["passHash"] = hash_passcode(raw_pass, salt)
             with sqlite3.connect(DB_PATH) as conn:
                 conn.execute("INSERT INTO trees (id, payload) VALUES (?, ?)", (bid, json.dumps(payload)))
                 conn.commit()
             return self._send_json(201, {
                 "id": bid,
                 "mode": "collect",
+                "hasPasscode": bool(payload.get("passHash")),
                 "url": f"/christmas/index.html?board={bid}",
                 "ownerUrl": f"/christmas/index.html?board={bid}&owner={owner_key}",
             })
@@ -135,7 +165,7 @@ class BouquetHandler(SimpleHTTPRequestHandler):
                 record = json.loads(row[0])
                 if table == "trees" and record.get("mode") == "collect":
                     is_owner = bool(owner and record.get("ownerKey") and owner == record.get("ownerKey"))
-                    safe = {k: v for k, v in record.items() if k != "ownerKey"}
+                    safe = strip_secrets(record)
                     if not is_owner:
                         safe["gifts"] = [
                             {k: g.get(k) for k in ("id", "box", "rib", "shape", "spot", "pos", "ang", "from")} | {"locked": True}
