@@ -20,20 +20,56 @@
   canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:grab;touch-action:none}
   canvas:active{cursor:grabbing}
 
+  .top-bar{
+    position:fixed;top:0;left:0;right:0;height:62px;z-index:8;
+    display:flex;align-items:center;justify-content:space-between;padding:0 22px;
+    pointer-events:none;
+  }
+  .top-bar>*{pointer-events:auto}
+  .brand{display:flex;align-items:center;gap:10px;text-decoration:none;color:#fff}
+  .brand-mark{
+    width:32px;height:32px;border-radius:10px;display:flex;align-items:center;justify-content:center;
+    background:linear-gradient(135deg,rgba(242,107,145,0.28),rgba(180,60,120,0.2));
+    border:1px solid rgba(255,175,205,0.35);
+  }
+  .brand-text{display:flex;flex-direction:column;line-height:1.05}
+  .brand-text strong{font-family:Georgia,serif;font-size:17px;font-weight:500;letter-spacing:0.03em}
+  .brand-text span{font-size:9px;letter-spacing:0.24em;text-transform:uppercase;color:rgba(255,220,232,0.58)}
+  .top-pill{
+    display:flex;align-items:center;gap:4px;padding:4px;border-radius:999px;
+    background:rgba(18,11,18,0.72);backdrop-filter:blur(16px);
+    border:1px solid rgba(255,214,228,0.14);
+  }
+  .top-pill button{
+    border:none;background:transparent;color:rgba(255,228,238,0.75);font-size:12px;font-weight:500;
+    padding:7px 14px;border-radius:999px;cursor:pointer;transition:all 0.16s ease;
+  }
+  .top-pill button.active{
+    background:linear-gradient(135deg,#d95a87,#b44075);color:#fff;
+    box-shadow:0 4px 14px rgba(217,90,135,0.38);
+  }
+  .gift-mode .top-pill,.ui-hidden .top-bar .top-pill{display:none}
+  .pedestal{
+    position:fixed;left:50%;bottom:122px;transform:translateX(-50%);width:min(360px,54vw);height:38px;
+    pointer-events:none;z-index:1;border-radius:50%;
+    background:radial-gradient(ellipse at center,rgba(220,120,175,0.28) 0%,rgba(140,60,115,0.12) 48%,transparent 76%);
+    box-shadow:0 0 60px rgba(220,110,165,0.18);
+  }
   .panel{
-    position:fixed;top:16px;bottom:68px;width:288px;z-index:5;
+    position:fixed;top:72px;bottom:20px;width:304px;z-index:5;
     background:var(--panel);backdrop-filter:blur(22px) saturate(135%);-webkit-backdrop-filter:blur(22px) saturate(135%);
-    border:1px solid var(--border);border-radius:20px;box-shadow:var(--shadow);
-    padding:16px 14px;overflow-y:auto;display:flex;flex-direction:column;gap:12px;
+    border:1px solid var(--border);border-radius:22px;box-shadow:var(--shadow);
+    padding:16px 14px;overflow-y:auto;display:flex;flex-direction:column;gap:11px;
     transition:transform 0.3s cubic-bezier(.22,.61,.36,1),opacity 0.24s ease;
     scrollbar-width:thin;scrollbar-color:rgba(255,190,210,0.26) transparent;
   }
   .panel::-webkit-scrollbar{width:5px}
   .panel::-webkit-scrollbar-thumb{background:rgba(255,195,215,0.22);border-radius:999px}
-  .panel.left{left:16px}
-  .panel.right{right:16px;width:274px}
-  .ui-hidden .panel.left{transform:translateX(-330px);opacity:0;pointer-events:none}
-  .ui-hidden .panel.right{transform:translateX(310px);opacity:0;pointer-events:none}
+  .panel.left{left:18px}
+  .panel.right{right:18px;width:292px}
+  .ui-hidden .panel.left{transform:translateX(-340px);opacity:0;pointer-events:none}
+  .ui-hidden .panel.right{transform:translateX(330px);opacity:0;pointer-events:none}
+  .flower-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
 
   .panel-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:6px;border-bottom:1px solid rgba(255,220,232,0.09)}
   .panel h2{margin:0;font-size:11px;letter-spacing:0.2em;text-transform:uppercase;color:rgba(255,230,238,0.92);font-weight:600}
@@ -274,6 +310,24 @@
 </style>
 </head>
 <body>
+<header class="top-bar">
+  <a class="brand" href="/bouquet-maker.html">
+    <span class="brand-mark">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" style="color:#ff8fb3"><path d="M12 3c2 3 4 5.5 4 8a4 4 0 0 1-8 0c0-2.5 2-5 4-8zm-6 7c2.5 1 4.5 3 5 5.5A4 4 0 0 1 5.5 18c-1.5-2-1-5.5.5-8zm12 0c1.5 2.5 2 6 .5 8a4 4 0 0 1-5.5-2.5c.5-2.5 2.5-4.5 5-5.5z"/></svg>
+    </span>
+    <span class="brand-text">
+      <strong>BloomGift</strong>
+      <span>Flower Studio</span>
+    </span>
+  </a>
+  <div class="top-pill">
+    <button type="button" class="active">Customize</button>
+    <button type="button" id="topHideUI">Preview</button>
+  </div>
+  <div style="width:120px"></div>
+</header>
+<div class="pedestal" aria-hidden="true"></div>
+
 <canvas id="gl"></canvas>
 
 <a class="gift-own-btn" href="/bouquet-maker.html">Make your own</a>
@@ -1051,6 +1105,10 @@ document.getElementById('btnClear').addEventListener('click', () => {
 document.getElementById('btnRandom').addEventListener('click', () => {
   for (const f of FLOWER_TYPES) state.counts[f.id] = Math.random() < 0.28 ? 1 + (Math.random() * 2 | 0) : 0;
   syncCardUI(); rebuild();
+});
+document.getElementById('topHideUI').addEventListener('click', () => {
+  const h = document.body.classList.toggle('ui-hidden');
+  document.getElementById('toggleUI').textContent = h ? 'Show UI' : 'Hide UI';
 });
 document.getElementById('toggleUI').addEventListener('click', e => {
   const h = document.body.classList.toggle('ui-hidden');
