@@ -17,8 +17,23 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'Invalid tree payload' });
     }
     const id = crypto.randomBytes(6).toString('base64url');
-    await redis.set(`tree:${id}`, JSON.stringify(payload));
-    return res.status(201).json({ id, url: `/christmas/index.html?tree=${id}` });
+    const mode = payload.mode === 'collect' ? 'collect' : 'send';
+    const record = { ...payload, mode };
+
+    if (mode === 'collect') {
+      const ownerKey = crypto.randomBytes(8).toString('base64url');
+      record.ownerKey = ownerKey;
+      await redis.set(`tree:${id}`, JSON.stringify(record));
+      return res.status(201).json({
+        id,
+        mode,
+        url: `/christmas/index.html?board=${id}`,
+        ownerUrl: `/christmas/index.html?board=${id}&owner=${ownerKey}`,
+      });
+    }
+
+    await redis.set(`tree:${id}`, JSON.stringify(record));
+    return res.status(201).json({ id, mode, url: `/christmas/index.html?tree=${id}` });
   } catch (err) {
     console.error(err);
     return res.status(500).json({ error: 'Failed to save Christmas tree' });

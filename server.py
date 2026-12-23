@@ -3,7 +3,7 @@ import os
 import secrets
 import sqlite3
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlparse
+from urllib.parse import urlparse, parse_qs
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DB_PATH = os.path.join(BASE_DIR, "bouquets.db")
@@ -45,12 +45,49 @@ class BouquetHandler(SimpleHTTPRequestHandler):
     def do_OPTIONS(self):
         self.send_response(204)
         self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, PATCH, OPTIONS")
         self.send_header("Access-Control-Allow-Headers", "Content-Type")
         self.end_headers()
 
+    def do_PATCH(self):
+        return self.do_POST()
+
     def do_POST(self):
         parsed = urlparse(self.path)
+        if parsed.path.startswith("/api/trees/"):
+            tid = parsed.path.split("/api/trees/", 1)[1].strip()
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                gift = json.loads(self.rfile.read(length).decode("utf-8"))
+            except Exception:
+                return self._send_json(400, {"error": "Invalid JSON"})
+            with sqlite3.connect(DB_PATH) as conn:
+                row = conn.execute("SELECT payload FROM trees WHERE id = ?", (tid,)).fetchone()
+                if not row:
+                    return self._send_json(404, {"error": "Tree not found"})
+                record = json.loads(row[0])
+                if record.get("mode") != "collect":
+                    return self._send_json(403, {"error": "This tree does not accept new gifts"})
+                gifts = record.setdefault("gifts", [])
+                if len(gifts) >= 25:
+                    return self._send_json(409, {"error": "Tree is full"})
+                clean = {
+                    "id": secrets.token_hex(4),
+                    "label": str(gift.get("label", "Gift"))[:28],
+                    "from": str(gift.get("from", "A friend"))[:32],
+                    "message": str(gift.get("message", ""))[:240],
+                    "box": str(gift.get("box", "#c9243b"))[:12],
+                    "rib": str(gift.get("rib", "#f5d27a"))[:12],
+                    "shape": str(gift.get("shape", "cube"))[:12],
+                    "spot": gift.get("spot"),
+                    "pos": gift.get("pos"),
+                    "ang": gift.get("ang", 0),
+                }
+                gifts.append(clean)
+                conn.execute("UPDATE trees SET payload = ? WHERE id = ?", (json.dumps(record), tid))
+                conn.commit()
+            return self._send_json(201, {"ok": True, "count": len(gifts)})
+
         if parsed.path not in ("/api/bouquets", "/api/trees"):
             return self._send_json(404, {"error": "Not found"})
         try:
@@ -64,6 +101,18 @@ class BouquetHandler(SimpleHTTPRequestHandler):
 
         bid = secrets.token_urlsafe(6).replace("_", "x").replace("-", "y")
         table = "trees" if parsed.path == "/api/trees" else "bouquets"
+        if table == "trees" and payload.get("mode") == "collect":
+            owner_key = secrets.token_urlsafe(8).replace("_", "x").replace("-", "y")
+            payload["ownerKey"] = owner_key
+            with sqlite3.connect(DB_PATH) as conn:
+                conn.execute("INSERT INTO trees (id, payload) VALUES (?, ?)", (bid, json.dumps(payload)))
+                conn.commit()
+            return self._send_json(201, {
+                "id": bid,
+                "mode": "collect",
+                "url": f"/christmas/index.html?board={bid}",
+                "ownerUrl": f"/christmas/index.html?board={bid}&owner={owner_key}",
+            })
         url = f"/christmas/index.html?tree={bid}" if table == "trees" else f"/bouquet-maker.html?gift={bid}"
         with sqlite3.connect(DB_PATH) as conn:
             conn.execute(f"INSERT INTO {table} (id, payload) VALUES (?, ?)", (bid, json.dumps(payload)))
@@ -72,6 +121,8 @@ class BouquetHandler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         parsed = urlparse(self.path)
+        qs = parse_qs(parsed.query)
+        owner = qs.get("owner", [None])[0]
         for prefix, table in (("/api/bouquets/", "bouquets"), ("/api/trees/", "trees")):
             if parsed.path.startswith(prefix):
                 bid = parsed.path.split(prefix, 1)[1].strip()
@@ -81,7 +132,17 @@ class BouquetHandler(SimpleHTTPRequestHandler):
                     row = conn.execute(f"SELECT payload, created_at FROM {table} WHERE id = ?", (bid,)).fetchone()
                 if not row:
                     return self._send_json(404, {"error": "Not found"})
-                return self._send_json(200, {"id": bid, "data": json.loads(row[0]), "created_at": row[1]})
+                record = json.loads(row[0])
+                if table == "trees" and record.get("mode") == "collect":
+                    is_owner = bool(owner and record.get("ownerKey") and owner == record.get("ownerKey"))
+                    safe = {k: v for k, v in record.items() if k != "ownerKey"}
+                    if not is_owner:
+                        safe["gifts"] = [
+                            {k: g.get(k) for k in ("id", "box", "rib", "shape", "spot", "pos", "ang", "from")} | {"locked": True}
+                            for g in record.get("gifts", [])
+                        ]
+                    return self._send_json(200, {"id": bid, "isOwner": is_owner, "data": safe, "created_at": row[1]})
+                return self._send_json(200, {"id": bid, "data": record, "created_at": row[1]})
         if parsed.path == "/":
             self.path = "/bouquet-maker.html"
         elif parsed.path in ("/christmas", "/christmas/"):

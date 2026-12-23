@@ -45,7 +45,44 @@
   }
   .g-spot:hover{transform:translate(-50%,-54%) scale(1.08);border-color:#ffe4a3;background:rgba(224,65,86,0.42)}
   .g-spot.opened{opacity:0.62;border-color:rgba(140,220,180,0.4);background:rgba(12,28,22,0.72)}
+  .g-spot.locked{border-color:rgba(255,228,163,0.28);background:rgba(16,24,21,0.75);opacity:0.86}
   .g-spot .g-dot{width:8px;height:8px;border-radius:50%;flex:none;box-shadow:0 0 6px currentColor}
+  #pickMarker{
+    position:fixed;width:22px;height:22px;border-radius:50%;transform:translate(-50%,-50%);
+    pointer-events:none;z-index:5;display:none;
+    border:2px solid #ffe4a3;background:rgba(240,196,108,0.28);
+    box-shadow:0 0 0 6px rgba(240,196,108,0.18),0 0 22px #f0c46c;
+    animation:pulseMark 1.3s ease-in-out infinite;
+  }
+  @keyframes pulseMark{0%,100%{transform:translate(-50%,-50%) scale(0.9)}50%{transform:translate(-50%,-50%) scale(1.22)}}
+  .mode-switch{
+    display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:12px;
+    background:rgba(6,10,9,0.58);border:1px solid rgba(245,214,158,0.16);
+  }
+  .mode-switch button{
+    border:none;background:transparent;color:var(--muted);font-size:11.5px;font-weight:600;
+    padding:7px 6px;border-radius:9px;cursor:pointer;transition:all 0.15s ease;
+  }
+  .mode-switch button.active{
+    background:linear-gradient(135deg,#2fa372,#1b6e4b);color:#fff;
+    box-shadow:0 3px 10px rgba(47,163,114,0.34);
+  }
+  .mode-switch button[data-mode="collect"].active{
+    background:linear-gradient(135deg,#d99a32,#a06314);
+    box-shadow:0 3px 10px rgba(217,154,50,0.34);
+  }
+  .collect-visitor .panel.right,.collect-visitor .nav-pill,.collect-visitor .top-actions,.collect-visitor #btnSparkleMix,.collect-visitor #btnFullscreen{display:none!important}
+  .collect-visitor .gift-own-btn{display:inline-flex}
+  .collect-visitor .gift-list-wrap{display:none!important}
+  .collect-creator .left-gift-form{opacity:0.55;pointer-events:none}
+  .collect-creator .collect-note{display:block!important}
+  .collect-note{
+    display:none;font-size:11.5px;color:#ffe6b0;line-height:1.45;padding:9px 11px;border-radius:11px;
+    background:rgba(217,154,50,0.12);border:1px solid rgba(240,196,108,0.3);
+  }
+  .owner-box{display:none;flex-direction:column;gap:6px;padding:10px;border-radius:12px;background:rgba(240,196,108,0.08);border:1px solid rgba(240,196,108,0.3)}
+  .owner-box.open{display:flex}
+  .owner-box span{font-size:11px;color:#ffe6b0;font-weight:600;letter-spacing:0.06em;text-transform:uppercase}
 
   /* Glowing frosted circular pedestal under the tree */
   .pedestal{
@@ -394,6 +431,7 @@
 <canvas id="gl"></canvas>
 <canvas id="confetti"></canvas>
 <div id="giftHotspots" aria-label="Gifts under the tree"></div>
+<div id="pickMarker" aria-hidden="true"></div>
 
 <div class="pedestal" id="pedestal" aria-hidden="true">
   <div class="pedestal-disc"></div>
@@ -458,12 +496,17 @@
 <!-- LEFT PANEL: ADD GIFTS UNDER TREE -->
 <aside class="panel left" aria-label="Add gifts under the tree">
   <div class="panel-title">
-    <h2>Add Gifts</h2>
-    <p>Place up to 10 clickable boxes under the tree</p>
+    <h2 id="leftTitle">Add Gifts</h2>
+    <p id="leftSub">Pick a spot on the tree or dropdown &amp; wrap your box</p>
   </div>
 
-  <div class="add-gift-box">
-    <input id="giftLabelInput" class="field" maxlength="24" placeholder="Gift tag (e.g. Open First)">
+  <div class="collect-note">
+    <strong>Receive Mode Active:</strong> Decorate your tree on the right, then click <strong>Create Wish Tree Link</strong>. Your friends will click <em>any spot</em> on your 3D tree to hang secret gifts for you!
+  </div>
+
+  <div class="add-gift-box left-gift-form">
+    <input id="giftLabelInput" class="field" maxlength="24" placeholder="Gift tag (sender sees)">
+    <input id="giftFromVisitor" class="field" maxlength="32" placeholder="Your name (From)" style="display:none">
     <textarea id="giftMsgInput" class="msg-input" maxlength="160" placeholder="Secret message inside this gift..."></textarea>
     <div class="two-col">
       <div>
@@ -480,14 +523,16 @@
       <div class="pill-row" id="boxShapeOpts"></div>
     </div>
     <div>
-      <div class="sec-label" style="margin-bottom:4px">Spot On Tree <span style="font-size:9.5px;opacity:.7;text-transform:none">Pick placement</span></div>
+      <div class="sec-label" style="margin-bottom:4px">Spot <span id="pickedSpotLabel" style="font-size:9.5px;color:#ffe4a3;text-transform:none">Tap tree or choose</span></div>
       <select id="giftSpotSelect" class="field" style="padding:7px 9px;font-size:12px;cursor:pointer;background:#0e1915;color:#fff"></select>
     </div>
     <button class="small-cta" id="btnAddGift" type="button">Place Gift Under Tree</button>
   </div>
 
-  <div class="sec-label" style="margin:0">Gifts Under Tree <span id="giftListCount">3 / 10</span></div>
-  <div class="gift-list" id="giftList"></div>
+  <div class="gift-list-wrap" style="display:flex;flex-direction:column;gap:7px;flex:1;min-height:0">
+    <div class="sec-label" style="margin:0">Gifts Under Tree <span id="giftListCount">3 / 10</span></div>
+    <div class="gift-list" id="giftList"></div>
+  </div>
 </aside>
 
 <!-- VERTICAL STAGE TOOLS -->
@@ -529,6 +574,13 @@
 
   <div class="r-body">
     <div class="r-pane active" id="pane-tree">
+      <div>
+        <div class="sec-label">Tree Purpose</div>
+        <div class="mode-switch" id="modeSwitch">
+          <button type="button" class="active" data-mode="send">Send Gifts</button>
+          <button type="button" data-mode="collect">Receive Gifts</button>
+        </div>
+      </div>
       <div>
         <div class="sec-label">Tree Style</div>
         <div class="opt-grid" id="treeStyleGrid"></div>
@@ -624,10 +676,17 @@
       <h3>Your Christmas tree is ready</h3>
       <button class="icon-btn" data-close="shareModal" aria-label="Close">&times;</button>
     </div>
-    <p>Share this private link so they can spin your tree 360° and click every gift under it to unwrap your messages.</p>
+    <p id="shareDesc">Share this private link so they can spin your tree 360° and click every gift under it to unwrap your messages.</p>
     <div class="link-box">
       <input id="shareLink" class="field" readonly>
       <button class="small-btn" id="copyBtn" style="flex:0 0 auto;padding:0 16px">Copy</button>
+    </div>
+    <div class="owner-box" id="ownerBox">
+      <span>Private Owner Link (Keep Safe — Only You Can Open Gifts!)</span>
+      <div class="link-box">
+        <input id="ownerLink" class="field" readonly>
+        <button class="small-btn" id="copyOwnerBtn" style="flex:0 0 auto;padding:0 14px">Copy</button>
+      </div>
     </div>
     <div class="social-grid">
       <a class="soc-btn" id="shareWA" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" style="color:#25D366"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5.1-1.3A10 10 0 1 0 12 2zm5.5 14.1c-.2.6-1.3 1.2-1.9 1.3-.5.1-1.1.1-1.8-.1-.4-.1-1-.3-1.7-.6-2.9-1.2-4.8-4.2-4.9-4.4-.1-.2-1.2-1.6-1.2-3 0-1.4.7-2.1 1-2.4.2-.3.6-.3.8-.3h.6c.2 0 .4 0 .6.5.2.6.8 1.9.9 2 .1.1.1.3 0 .5-.1.2-.2.3-.3.5-.1.2-.3.3-.4.5-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.4 2.4 1.5.3.1.5.1.7-.1.2-.2.8-.9 1-1.2.2-.3.4-.2.7-.1.3.1 1.8.8 2.1 1 .3.2.5.2.6.4.1.2.1.8-.1 1.4z"/></svg>WhatsApp</a>
@@ -746,6 +805,10 @@ const GIFT_SPOTS = [
 ];
 
 const state = {
+  mode: 'send', // 'send' or 'collect'
+  boardId: null,
+  isBoardVisitor: false,
+  isOwner: false,
   treeStyle: 'classic',
   lights: 'warm',
   snow: true,
@@ -759,6 +822,8 @@ const state = {
   newRib: RIB_COLORS[0],
   newShape: 'cube',
   newSpot: 'front_c',
+  customPos: null, // [x, y, z] when user clicks ANY spot directly on the 3D tree
+  customAng: 0,
   autoSpin: false,
   gifts: [
     { id: 1, label: 'Open First', message: 'May your days be warm, bright, and full of laughter this Christmas.', box: '#c9243b', rib: '#f5d27a', shape: 'cube', spot: 'front_l' },
@@ -942,15 +1007,25 @@ function buildTreeScene() {
     put(HAIR, [0, sy, 0], [1.0, 0.98, 0.85], d, seed, 1);
   }
 
-  // 6) Wrapped 3D Clickable Gift Boxes at each chosen spot & shape
+  // 6) Wrapped 3D Clickable Gift Boxes at each chosen spot (preset OR exact custom 3D surface click!)
   state.gifts.forEach((g, i) => {
-    const spot = GIFT_SPOTS.find(s => s.id === g.spot) || GIFT_SPOTS[i % GIFT_SPOTS.length];
     const shp = BOX_SHAPES.find(s => s.id === g.shape) || BOX_SHAPES[0];
-    const cx = Math.sin(spot.ang) * spot.rad;
-    const cz = Math.cos(spot.ang) * spot.rad;
-    const w = shp.w * spot.scale, h = shp.h * spot.scale, d = shp.d * spot.scale;
-    addGiftBox3D(cx, spot.y, cz, w, h, d, spot.ang + 0.18, g.box, g.rib, shp.id);
-    giftPositions.push({ gift: g, idx: i, x: cx, y: spot.y + h * 0.65, z: cz });
+    let cx, cy, cz, ang, sc = 1.0;
+    if (Array.isArray(g.pos) && g.pos.length === 3) {
+      [cx, cy, cz] = g.pos;
+      ang = typeof g.ang === 'number' ? g.ang : Math.atan2(cx, cz);
+      sc = cy > -1.35 ? 0.68 : 0.96;
+    } else {
+      const spot = GIFT_SPOTS.find(s => s.id === g.spot) || GIFT_SPOTS[i % GIFT_SPOTS.length];
+      cx = Math.sin(spot.ang) * spot.rad;
+      cy = spot.y;
+      cz = Math.cos(spot.ang) * spot.rad;
+      ang = spot.ang + 0.18;
+      sc = spot.scale;
+    }
+    const w = shp.w * sc, h = shp.h * sc, d = shp.d * sc;
+    addGiftBox3D(cx, cy, cz, w, h, d, ang, g.box, g.rib, shp.id);
+    giftPositions.push({ gift: g, idx: i, x: cx, y: cy + h * 0.65, z: cz });
   });
 
   // 7) Edge-to-edge falling snow layer
@@ -1013,11 +1088,18 @@ function rebuild() {
     const btn = document.createElement('button');
     btn.type = 'button';
     const isOpened = openedIds.has(gp.gift.id);
-    btn.className = 'g-spot' + (isOpened ? ' opened' : '');
-    const labelText = isOpened ? 'Opened' : `Gift ${gp.idx + 1}`;
+    const isLocked = !!gp.gift.locked;
+    btn.className = 'g-spot' + (isOpened ? ' opened' : '') + (isLocked ? ' locked' : '');
+    const labelText = isLocked ? `Gift ${gp.idx + 1}` : (isOpened ? 'Opened' : `Gift ${gp.idx + 1}`);
     btn.innerHTML = `<span class="g-dot" style="background:${gp.gift.box};color:${gp.gift.box}"></span>${labelText}`;
-    btn.title = isOpened ? 'Tap to read again' : 'Tap to unwrap this gift';
-    btn.addEventListener('click', () => openGiftModal(gp.gift));
+    btn.title = isLocked ? 'Sealed for the tree owner' : (isOpened ? 'Tap to read again' : 'Tap to unwrap this gift');
+    btn.addEventListener('click', () => {
+      if (isLocked) {
+        alert('This gift is sealed! Only the tree owner can unwrap and read the message.');
+        return;
+      }
+      openGiftModal(gp.gift);
+    });
     hotspotsEl.appendChild(btn);
     return { el: btn, gp };
   });
@@ -1071,9 +1153,10 @@ const bigGiftBtn = document.getElementById('bigGiftBtn');
 
 function openGiftModal(gift) {
   activeUnwrapGift = gift;
-  document.getElementById('unwrapTitle').textContent = gift.label || 'A Gift For You';
+  document.getElementById('unwrapTitle').textContent = gift.label || (gift.from ? `From ${gift.from}` : 'A Gift For You');
   document.getElementById('unwrapMessage').textContent = gift.message || 'Merry Christmas!';
-  document.getElementById('unwrapFrom').textContent = state.from ? `From ${state.from}` : 'With love';
+  const who = gift.from || state.from;
+  document.getElementById('unwrapFrom').textContent = who ? `From ${who}` : 'With love';
   bigGiftBtn.innerHTML = makeGiftSVG(gift.box, gift.rib, true);
   unwrapStage.classList.remove('opened');
   document.getElementById('unwrapHint').style.display = '';
@@ -1173,16 +1256,79 @@ BOX_SHAPES.forEach(sh => {
   document.getElementById('boxShapeOpts').appendChild(b); boxShapeBtns.push(b);
 });
 
-document.getElementById('giftSpotSelect').addEventListener('change', e => {
-  state.newSpot = e.target.value;
+// Send Gifts vs Receive Gifts mode switch
+const modeBtns = document.querySelectorAll('#modeSwitch button');
+function syncModeUI() {
+  modeBtns.forEach(b => b.classList.toggle('active', b.dataset.mode === state.mode));
+  const isCollectCreator = state.mode === 'collect' && !state.isBoardVisitor && !state.isOwner;
+  document.body.classList.toggle('collect-creator', isCollectCreator);
+  document.getElementById('btnShare').innerHTML = state.mode === 'collect'
+    ? `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18"/></svg> Create Wish Tree Link`
+    : `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M12 8v13M3 12h18"/></svg> Create Gift Link`;
+}
+modeBtns.forEach(btn => {
+  btn.addEventListener('click', () => {
+    state.mode = btn.dataset.mode;
+    syncModeUI();
+  });
 });
 
-document.getElementById('btnAddGift').addEventListener('click', () => {
+document.getElementById('giftSpotSelect').addEventListener('change', e => {
+  state.newSpot = e.target.value;
+  state.customPos = null;
+  document.getElementById('pickedSpotLabel').textContent = 'Preset spot selected';
+});
+
+document.getElementById('btnAddGift').addEventListener('click', async () => {
+  // Visiting a friend's Wish Tree -> append gift straight to Redis/SQLite!
+  if (state.isBoardVisitor && state.boardId) {
+    const message = document.getElementById('giftMsgInput').value.trim();
+    if (!message) { alert('Write a message inside your gift first!'); return; }
+    const fromName = document.getElementById('giftFromVisitor').value.trim() || 'A friend';
+    const spot = GIFT_SPOTS.find(s => s.id === state.newSpot) || GIFT_SPOTS[0];
+    const newGift = {
+      label: `From ${fromName}`,
+      from: fromName,
+      message,
+      box: state.newBox,
+      rib: state.newRib,
+      shape: state.newShape,
+      spot: state.customPos ? undefined : spot.id,
+      pos: state.customPos || undefined,
+      ang: state.customPos ? state.customAng : undefined,
+    };
+    const btn = document.getElementById('btnAddGift');
+    btn.disabled = true; btn.textContent = 'Hanging gift...';
+    try {
+      const res = await fetch(`/api/trees/${encodeURIComponent(state.boardId)}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(newGift),
+      });
+      if (!res.ok) throw new Error('Save failed');
+      state.gifts.push({ ...newGift, id: Date.now(), locked: true });
+      state.customPos = null;
+      document.getElementById('giftMsgInput').value = '';
+      burstConfetti(state.newBox);
+      rebuild();
+      alert('Your gift is now on the tree! Only the tree owner can open it.');
+    } catch {
+      alert('Could not save your gift right now. Please try again.');
+    } finally {
+      btn.disabled = false; btn.textContent = 'Hang Gift on Tree';
+    }
+    return;
+  }
+
   if (state.gifts.length >= 10) { alert('You can place up to 10 gifts under the tree!'); return; }
   const label = document.getElementById('giftLabelInput').value.trim() || `Gift #${state.gifts.length + 1}`;
   const message = document.getElementById('giftMsgInput').value.trim() || 'Wishing you a joyful Christmas!';
   const chosenSpot = document.getElementById('giftSpotSelect').value || state.newSpot;
-  state.gifts.push({ id: Date.now() + Math.random(), label, message, box: state.newBox, rib: state.newRib, shape: state.newShape, spot: chosenSpot });
+  state.gifts.push({
+    id: Date.now() + Math.random(), label, message, box: state.newBox, rib: state.newRib,
+    shape: state.newShape, spot: state.customPos ? undefined : chosenSpot,
+    pos: state.customPos || undefined, ang: state.customPos ? state.customAng : undefined,
+  });
+  state.customPos = null;
+  document.getElementById('pickedSpotLabel').textContent = 'Tap tree or choose';
   const used = new Set(state.gifts.map(g => g.spot));
   const nextFree = GIFT_SPOTS.find(s => !used.has(s.id));
   if (nextFree) state.newSpot = nextFree.id;
@@ -1307,21 +1453,35 @@ let lastTreeUrl = '';
 document.getElementById('btnShare').addEventListener('click', async e => {
   const btn = e.currentTarget; btn.disabled = true;
   const payload = {
+    mode: state.mode,
     treeStyle: state.treeStyle, lights: state.lights, snow: state.snow, ornaments: state.ornaments,
     title: state.title, to: state.to, from: state.from, msgFont: state.msgFont, msgColor: state.msgColor,
-    gifts: state.gifts.map(({ id, label, message, box, rib, shape, spot }) => ({ id, label, message, box, rib, shape, spot })),
+    gifts: state.mode === 'collect' ? [] : state.gifts.map(({ id, label, message, box, rib, shape, spot, pos, ang }) => ({ id, label, message, box, rib, shape, spot, pos, ang })),
   };
+  let ownerUrl = '';
   try {
     const res = await fetch('/api/trees', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
     if (!res.ok) throw new Error('API unavailable');
     const data = await res.json();
     lastTreeUrl = location.origin + data.url;
+    if (data.ownerUrl) ownerUrl = location.origin + data.ownerUrl;
   } catch {
     const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
     lastTreeUrl = `${location.origin}${location.pathname}?t=${encodeURIComponent(encoded)}`;
   } finally {
     shareLink.value = lastTreeUrl;
-    const shareText = `${state.title} — spin the 3D tree and unwrap your gifts:`;
+    const ownerBox = document.getElementById('ownerBox');
+    if (ownerUrl) {
+      ownerBox.classList.add('open');
+      document.getElementById('ownerLink').value = ownerUrl;
+      document.getElementById('shareDesc').textContent = 'Share the public link so friends can pick any spot and leave secret gifts. Bookmark your Private Owner Link to unwrap them!';
+    } else {
+      ownerBox.classList.remove('open');
+      document.getElementById('shareDesc').textContent = 'Share this private link so they can spin your tree 360° and click every gift under it to unwrap your messages.';
+    }
+    const shareText = state.mode === 'collect'
+      ? `Leave a secret gift anywhere on my 3D Christmas tree:`
+      : `${state.title} — spin the 3D tree and unwrap your gifts:`;
     const encUrl = encodeURIComponent(lastTreeUrl), encText = encodeURIComponent(shareText), encBoth = encodeURIComponent(`${shareText} ${lastTreeUrl}`);
     document.getElementById('shareWA').href = `https://wa.me/?text=${encBoth}`;
     document.getElementById('shareFB').href = `https://www.facebook.com/sharer/sharer.php?u=${encUrl}`;
@@ -1332,7 +1492,14 @@ document.getElementById('btnShare').addEventListener('click', async e => {
     document.getElementById('shareSMS').href = `sms:?&body=${encBoth}`;
     shareModal.classList.add('open');
     btn.disabled = false;
+    syncModeUI();
   }
+});
+document.getElementById('copyOwnerBtn').addEventListener('click', () => {
+  const ol = document.getElementById('ownerLink');
+  navigator.clipboard?.writeText(ol.value); ol.select();
+  document.getElementById('copyOwnerBtn').textContent = 'Copied';
+  setTimeout(() => document.getElementById('copyOwnerBtn').textContent = 'Copy', 1500);
 });
 document.getElementById('copyBtn').addEventListener('click', () => {
   navigator.clipboard?.writeText(shareLink.value); shareLink.select();
@@ -1368,18 +1535,36 @@ function applyTreeData(data) {
 }
 async function loadTreeIfPresent() {
   const params = new URLSearchParams(location.search);
-  const id = params.get('tree'), t64 = params.get('t');
-  if (!id && !t64) return;
-  document.body.classList.add('ui-hidden', 'gift-mode');
+  const id = params.get('tree'), boardId = params.get('board'), ownerKey = params.get('owner'), t64 = params.get('t');
+  if (!id && !boardId && !t64) return;
   if (t64) {
+    document.body.classList.add('ui-hidden', 'gift-mode');
     try { applyTreeData(JSON.parse(decodeURIComponent(escape(atob(t64))))); } catch { showNotFound(); }
     return;
   }
-  if (!/^[A-Za-z0-9_-]{4,32}$/.test(id)) { showNotFound(); return; }
+  const targetId = boardId || id;
+  if (!/^[A-Za-z0-9_-]{4,32}$/.test(targetId)) { showNotFound(); return; }
   try {
-    const res = await fetch(`/api/trees/${encodeURIComponent(id)}`);
+    const q = ownerKey ? `?owner=${encodeURIComponent(ownerKey)}` : '';
+    const res = await fetch(`/api/trees/${encodeURIComponent(targetId)}${q}`);
     if (!res.ok) { showNotFound(); return; }
     const json = await res.json();
+    state.boardId = targetId;
+    state.mode = json.data?.mode || 'send';
+    state.isOwner = !!json.isOwner;
+    if (boardId && !state.isOwner) {
+      // Friend visiting a public Wish Tree to hang a gift anywhere on it!
+      state.isBoardVisitor = true;
+      document.body.classList.add('collect-visitor');
+      document.getElementById('leftTitle').textContent = 'Leave a Gift';
+      document.getElementById('leftSub').textContent = 'Tap ANY spot on the 3D tree, then write your note!';
+      document.getElementById('giftLabelInput').style.display = 'none';
+      document.getElementById('giftFromVisitor').style.display = '';
+      document.getElementById('btnAddGift').textContent = 'Hang Gift on Tree';
+      document.querySelector('.sub-hint').textContent = 'Tap any spot on the tree to hang a secret gift';
+    } else {
+      document.body.classList.add('ui-hidden', 'gift-mode');
+    }
     applyTreeData(json.data);
   } catch { showNotFound(); }
 }
@@ -1485,17 +1670,56 @@ addEventListener('resize', resize); resize();
 
 let yaw = 0, targetYaw = 0, pitch = 0.08, targetPitch = 0.08, paused = false, t = 0, last = performance.now(), zoom = 1.0, targetZoom = 1.0;
 const setZoom = z => { targetZoom = clamp(z, 0.65, 2.5); };
-const pointers = new Map(); let pinchDist = null;
+const pointers = new Map(); let pinchDist = null, downPos = null, moveDist = 0;
 const getPD = () => { const p = Array.from(pointers.values()); return p.length < 2 ? null : Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y); };
-cv.addEventListener('pointerdown', e => { pointers.set(e.pointerId, { x: e.clientX, y: e.clientY }); cv.setPointerCapture(e.pointerId); if (pointers.size === 2) pinchDist = getPD(); });
+const pickMarker = document.getElementById('pickMarker');
+
+function pickSpotOnTree(clientX, clientY) {
+  if (document.body.classList.contains('gift-mode')) return;
+  if (state.mode === 'collect' && !state.isBoardVisitor) return;
+  const asp = cv.width / cv.height;
+  const yShift = 0.42;
+  const f = Math.min(6.6 / 2.65, 6.6 * asp / 2.55) * zoom;
+  const ndcX = (clientX / W) * 2 - 1;
+  const ndcY = 1 - (clientY / H) * 2;
+  // Convert screen click into world tree height & angle facing camera
+  const wApprox = 6.0;
+  const wy = clamp((ndcY * wApprox) / f - yShift, TREE_BASE_Y, 1.15);
+  const wx = (ndcX * wApprox * asp) / f;
+  const isFloor = wy < -1.36;
+  const coneR = isFloor ? clamp(Math.abs(wx) + 0.58, 0.55, 1.12) : Math.max(0.28, 1.12 * (1 - ((wy + 1.28) / 2.8)) + 0.04);
+  const screenRatio = clamp(wx / Math.max(0.35, coneR), -0.96, 0.96);
+  const localAng = Math.asin(screenRatio) - yaw;
+  const px = Math.sin(localAng) * coneR;
+  const pz = Math.cos(localAng) * coneR;
+  const py = isFloor ? TREE_BASE_Y : wy - 0.10;
+  state.customPos = [Number(px.toFixed(3)), Number(py.toFixed(3)), Number(pz.toFixed(3))];
+  state.customAng = Number(localAng.toFixed(3));
+  document.getElementById('pickedSpotLabel').textContent = isFloor ? 'Custom base spot picked' : 'Custom branch spot picked';
+}
+
+cv.addEventListener('pointerdown', e => {
+  pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  cv.setPointerCapture(e.pointerId);
+  if (pointers.size === 1) { downPos = { x: e.clientX, y: e.clientY }; moveDist = 0; }
+  if (pointers.size === 2) pinchDist = getPD();
+});
 cv.addEventListener('pointermove', e => {
   const prev = pointers.get(e.pointerId); if (!prev) return;
   const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+  moveDist += Math.hypot(dx, dy);
   pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (pointers.size === 2) { const d = getPD(); if (pinchDist && d) setZoom(targetZoom * (d / pinchDist)); pinchDist = d; }
   else if (pointers.size === 1) { targetYaw += dx * 0.008; targetPitch = clamp(targetPitch + dy * 0.005, -0.55, 0.95); }
 });
-const endP = e => { pointers.delete(e.pointerId); pinchDist = pointers.size === 2 ? getPD() : null; };
+const endP = e => {
+  if (pointers.size === 1 && downPos && moveDist < 7) {
+    pickSpotOnTree(e.clientX, e.clientY);
+  }
+  pointers.delete(e.pointerId);
+  pinchDist = pointers.size === 2 ? getPD() : null;
+  if (pointers.size === 0) downPos = null;
+};
 cv.addEventListener('pointerup', endP); cv.addEventListener('pointercancel', endP);
 cv.addEventListener('wheel', e => { e.preventDefault(); setZoom(targetZoom * Math.exp(-e.deltaY * 0.0012)); }, { passive: false });
 document.getElementById('zoomIn').addEventListener('click', () => setZoom(targetZoom * 1.2));
@@ -1510,7 +1734,7 @@ addEventListener('keydown', e => {
 });
 
 const pedestalEl = document.getElementById('pedestal');
-updateHeadlineUI(); rebuild(); loadTreeIfPresent();
+syncModeUI(); updateHeadlineUI(); rebuild(); loadTreeIfPresent();
 
 function frameLoop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now; if (!paused) t += dt;
@@ -1536,6 +1760,20 @@ function frameLoop(now) {
     h.el.style.top = `${(1 - ndcY) * 50 - 2.6}%`;
     h.el.style.zIndex = qz > 0 ? '4' : '3';
     h.el.style.opacity = qz < -0.55 ? '0.45' : '';
+  }
+
+  // Project 3D custom picked spot marker if active
+  if (state.customPos && !document.body.classList.contains('gift-mode')) {
+    const [cx, cy, cz] = state.customPos;
+    const qx = R[0] * cx + R[3] * cy + R[6] * cz;
+    const qy = R[1] * cx + R[4] * cy + R[7] * cz;
+    const qz = R[2] * cx + R[5] * cy + R[8] * cz;
+    const w = 6.6 - qz;
+    pickMarker.style.display = 'block';
+    pickMarker.style.left = `${(((qx * info.f / info.asp) / w) + 1) * 50}%`;
+    pickMarker.style.top = `${(1 - (((qy + info.yShift) * info.f) / w)) * 50}%`;
+  } else {
+    pickMarker.style.display = 'none';
   }
 
   tickConfetti();
