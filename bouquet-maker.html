@@ -783,6 +783,34 @@
   </div>
 </aside>
 
+<!-- DOWNLOAD FORMAT MODAL -->
+<div class="modal-bg" id="downloadModal">
+  <div class="modal" style="max-width:400px">
+    <div class="modal-head">
+      <h3>Save Bouquet Image</h3>
+      <button class="icon-btn" data-close="downloadModal" aria-label="Close">&times;</button>
+    </div>
+    <p>Export your bouquet with the exact background theme, pedestal, font, and color.</p>
+    <div class="preset-grid" style="grid-template-columns:repeat(3,1fr)">
+      <button class="preset-card" type="button" data-export="1080x1080" data-label="square" style="text-align:center;padding:12px 8px">
+        <div style="width:28px;height:28px;margin:0 auto 7px;border:1.5px solid #f286ad;border-radius:4px;background:rgba(242,134,173,0.14)"></div>
+        <strong style="font-size:12px">Square</strong>
+        <span style="font-size:10px">1:1 &middot; 1080</span>
+      </button>
+      <button class="preset-card" type="button" data-export="1080x1350" data-label="portrait" style="text-align:center;padding:12px 8px">
+        <div style="width:24px;height:30px;margin:0 auto 5px;border:1.5px solid #f286ad;border-radius:4px;background:rgba(242,134,173,0.14)"></div>
+        <strong style="font-size:12px">Portrait</strong>
+        <span style="font-size:10px">4:5 &middot; 1080&times;1350</span>
+      </button>
+      <button class="preset-card" type="button" data-export="1080x1920" data-label="story" style="text-align:center;padding:12px 8px">
+        <div style="width:18px;height:31px;margin:0 auto 4px;border:1.5px solid #f286ad;border-radius:4px;background:rgba(242,134,173,0.14)"></div>
+        <strong style="font-size:12px">Story</strong>
+        <span style="font-size:10px">9:16 &middot; 1080&times;1920</span>
+      </button>
+    </div>
+  </div>
+</div>
+
 <!-- COLLECTIONS MODAL -->
 <div class="modal-bg" id="collectionsModal">
   <div class="modal">
@@ -1770,31 +1798,179 @@ tabView.addEventListener('click', () => setMobTab('view'));
 tabFlowers.addEventListener('click', () => setMobTab('left'));
 tabStyle.addEventListener('click', () => setMobTab('right'));
 
-// Save PNG Download
-document.getElementById('btnDownload').addEventListener('click', () => {
+// Save PNG Download — opens Square / Portrait / Story picker and renders exact live theme + font + pedestal
+function renderSceneFrame(w, h, useExportCam) {
+  const asp = w / h;
+  const ay = Math.sin(t * 0.23) * 0.06 + yaw, ax = Math.sin(t * 0.17 + 1) * 0.025 + pitch;
+  const cy = Math.cos(ay), sy = Math.sin(ay), cx = Math.cos(ax), sx = Math.sin(ax);
+  const R = [cy, sx * sy, -cx * sy, 0, cx, sx, sy, -sx * cy, cx * cy];
+  const I = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  const isGift = document.body.classList.contains('gift-mode');
+  const yShift = useExportCam ? (asp < 0.7 ? 0.65 : 0.78) : (isGift ? 0.68 : 0.80);
+  const baseF = useExportCam
+    ? Math.min(6.5 / (asp < 0.7 ? 3.55 : 2.85), 6.5 * asp / 2.25)
+    : Math.min(6.5 / (isGift ? 2.55 : 2.95), 6.5 * asp / 2.65);
+  const zUse = useExportCam ? clamp(zoom, 0.85, 1.35) : zoom;
+  const basePs = useExportCam
+    ? Math.max(2.1, Math.min(h, w * 1.1) / 900 * 2.55)
+    : Math.max(1.7, Math.min(h, w * 1.1) / 900 * 2.5);
+
+  gl.viewport(0, 0, w, h);
+  gl.depthMask(true);
+  gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL);
+  gl.uniform1f(U.uT, t); gl.uniform1f(U.uAsp, asp); gl.uniform1f(U.uHair, 1.0 + 0.42 * Math.sin(t * 0.55));
+
+  // Fixed edge-to-edge background sparkles
+  gl.uniformMatrix3fv(U.uR, false, I); gl.uniform1f(U.uF, Math.min(6.5 / 2.4, 6.5 * asp / 2.4)); gl.uniform1f(U.uYShift, 0); gl.uniform1f(U.uPs, basePs * 0.85);
+  gl.disable(gl.BLEND); gl.depthMask(true); gl.uniform1f(U.uAlpha, 1); gl.uniform1f(U.uBias, 0);
+  bind(B.spkPts); gl.drawArrays(gl.POINTS, 0, B.spkPts.n);
+  gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+  gl.uniform1f(U.uAlpha, 0.55); gl.uniform1f(U.uBias, 0.004);
+  bind(B.spkHair); gl.drawArrays(gl.LINES, 0, B.spkHair.n);
+
+  // 360° rotatable & zoomable bouquet
+  gl.uniformMatrix3fv(U.uR, false, R); gl.uniform1f(U.uF, baseF * zUse); gl.uniform1f(U.uYShift, yShift); gl.uniform1f(U.uPs, basePs * (0.78 + 0.22 * zUse));
+  gl.disable(gl.BLEND); gl.depthMask(true); gl.uniform1f(U.uAlpha, 1); gl.uniform1f(U.uBias, 0);
+  bind(B.pts); gl.drawArrays(gl.POINTS, 0, B.pts.n);
+  gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false);
+  gl.uniform1f(U.uAlpha, 0.7); gl.uniform1f(U.uBias, 0.004);
+  bind(B.hair); gl.drawArrays(gl.LINES, 0, B.hair.n);
+
+  const qBaseY = cx * -2.28;
+  const wBase = 6.5 - (-sx * -2.28);
+  const ndcY = ((qBaseY + yShift) * (baseF * zUse)) / wBase;
+  return { topPct: (1 - ndcY) * 50, zUse };
+}
+
+async function exportBouquetPNG(exportW, exportH, label) {
+  if (document.fonts && document.fonts.ready) { try { await document.fonts.ready; } catch {} }
   const out = document.createElement('canvas');
-  out.width = cv.width; out.height = cv.height;
+  out.width = exportW; out.height = exportH;
   const ctx = out.getContext('2d');
-  const g = ctx.createRadialGradient(out.width * 0.5, out.height * 0.42, out.width * 0.04, out.width * 0.5, out.height * 0.5, out.width * 0.65);
-  g.addColorStop(0, '#2b1328'); g.addColorStop(0.55, '#120812'); g.addColorStop(1, '#060307');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, out.width, out.height);
+
+  // 1) Exact velvety plum-obsidian theme background matching live UI
+  ctx.fillStyle = '#08040a';
+  ctx.fillRect(0, 0, exportW, exportH);
+  const bg = ctx.createRadialGradient(exportW * 0.5, exportH * 0.41, exportW * 0.04, exportW * 0.5, exportH * 0.45, Math.max(exportW, exportH) * 0.68);
+  bg.addColorStop(0, 'rgba(92,34,72,0.58)');
+  bg.addColorStop(0.42, 'rgba(34,13,31,0.72)');
+  bg.addColorStop(1, 'rgba(8,4,10,1)');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, exportW, exportH);
+
+  // Subtle ambient drifting pink petals
+  const petals = [[0.18, 0.24, 24, 13, 0.4], [0.81, 0.54, 28, 15, -0.45], [0.22, 0.68, 18, 10, 0.65], [0.78, 0.21, 16, 9, -0.6], [0.34, 0.85, 22, 12, 0.5]];
+  for (const [px, py, rw, rh, rot] of petals) {
+    ctx.save(); ctx.translate(exportW * px, exportH * py); ctx.rotate(rot); ctx.globalAlpha = 0.36;
+    const pg = ctx.createRadialGradient(-rw * 0.3, -rh * 0.3, 1, 0, 0, rw);
+    pg.addColorStop(0, '#ffc2d9'); pg.addColorStop(0.7, '#d64e82'); pg.addColorStop(1, 'rgba(107,27,62,0)');
+    ctx.fillStyle = pg; ctx.beginPath(); ctx.ellipse(0, 0, rw, rh, 0, 0, TAU); ctx.fill(); ctx.restore();
+  }
+
+  // 2) Render razor-sharp WebGL bouquet pass at exact target aspect ratio
+  const prevW = cv.width, prevH = cv.height;
+  cv.width = exportW; cv.height = exportH;
+  const info = renderSceneFrame(exportW, exportH, true);
+
+  // 3) Glowing double-ring glass pedestal locked mathematically under the bouquet
+  const pedX = exportW * 0.5;
+  const pedY = exportH * (info.topPct / 100);
+  const pedRx = Math.min(exportW * 0.30, 290) * Math.min(1.15, info.zUse);
+  const pedRy = pedRx * 0.145;
+  ctx.save();
+  const glow = ctx.createRadialGradient(pedX, pedY, pedRx * 0.1, pedX, pedY, pedRx * 1.45);
+  glow.addColorStop(0, 'rgba(218,108,168,0.34)');
+  glow.addColorStop(0.5, 'rgba(130,45,105,0.16)');
+  glow.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = glow; ctx.beginPath(); ctx.ellipse(pedX, pedY, pedRx * 1.45, pedRy * 2.4, 0, 0, TAU); ctx.fill();
+
+  const discG = ctx.createRadialGradient(pedX, pedY - pedRy * 0.25, pedRx * 0.08, pedX, pedY, pedRx);
+  discG.addColorStop(0, 'rgba(128,74,114,0.46)');
+  discG.addColorStop(0.65, 'rgba(42,20,40,0.78)');
+  discG.addColorStop(1, 'rgba(22,10,22,0.92)');
+  ctx.fillStyle = discG; ctx.strokeStyle = 'rgba(255,198,225,0.36)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.ellipse(pedX, pedY, pedRx, pedRy, 0, 0, TAU); ctx.fill(); ctx.stroke();
+
+  ctx.strokeStyle = 'rgba(255,198,225,0.16)'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.ellipse(pedX, pedY, pedRx * 0.78, pedRy * 0.68, 0, 0, TAU); ctx.stroke();
+  ctx.restore();
+
+  // Draw the WebGL bouquet canvas cleanly over the pedestal
   ctx.drawImage(cv, 0, 0);
 
+  // Restore live screen WebGL canvas immediately
+  cv.width = prevW; cv.height = prevH;
+  gl.viewport(0, 0, prevW, prevH);
+
+  // Subtle delicate rose-gold border frame
+  const pad = Math.round(exportW * 0.036);
+  ctx.strokeStyle = 'rgba(255,205,225,0.14)'; ctx.lineWidth = 1.5;
+  ctx.strokeRect(pad, pad, exportW - pad * 2, exportH - pad * 2);
+
+  // Top subtle BloomGift wordmark
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(255,224,235,0.56)';
+  ctx.font = `500 ${Math.round(exportW * 0.017)}px system-ui, -apple-system, sans-serif`;
+  ctx.fillText('BLOOMGIFT  \u00b7  FLOWER SHOP', exportW / 2, pad + Math.round(exportW * 0.042));
+  ctx.restore();
+
+  // 4) Exact user-selected font, style, color, heart divider & meta text
   const msg = (msgInput.value || 'This is for you').trim();
   const to = toInput.value.trim(), fr = fromInput.value.trim();
-  const meta = [to ? `For ${to}` : '', fr ? `From ${fr}` : ''].filter(Boolean).join(' \u00b7 ');
-  const s = Math.max(1, out.height / 720);
+  const meta = [to ? `For ${to}` : '', fr ? `From ${fr}` : ''].filter(Boolean).join(' \u00b7 ') || 'For someone special';
+  const fontObj = MSG_FONTS.find(f => f.id === state.msgFont) || MSG_FONTS[0];
+  const msgY = exportH - Math.round(exportH * (exportH > exportW * 1.4 ? 0.14 : 0.115));
+
+  ctx.save();
   ctx.textAlign = 'center';
   ctx.fillStyle = state.msgColor;
-  ctx.shadowColor = 'rgba(240,120,170,0.55)'; ctx.shadowBlur = 18 * s;
-  ctx.font = `italic ${Math.round(36 * s)}px Georgia, "Times New Roman", serif`;
-  ctx.fillText(msg, out.width / 2, out.height - (meta ? 66 : 44) * s);
-  if (meta) {
-    ctx.shadowBlur = 6 * s; ctx.fillStyle = 'rgba(255,224,235,0.8)';
-    ctx.font = `${Math.round(12 * s)}px system-ui, -apple-system, sans-serif`;
-    ctx.fillText(meta.toUpperCase(), out.width / 2, out.height - 38 * s);
+  ctx.shadowColor = 'rgba(240,120,170,0.55)'; ctx.shadowBlur = 24;
+  let fSize = Math.round(exportW * (fontObj.id === 'script' ? 0.068 : 0.052));
+  ctx.font = `${fontObj.style} 400 ${fSize}px ${fontObj.css}`;
+  while (ctx.measureText(msg).width > exportW * 0.80 && fSize > 26) {
+    fSize -= 2; ctx.font = `${fontObj.style} 400 ${fSize}px ${fontObj.css}`;
   }
-  const a = document.createElement('a'); a.download = 'bloomgift-bouquet.png'; a.href = out.toDataURL('image/png'); a.click();
+  ctx.fillText(msg, exportW / 2, msgY);
+
+  // Decorative divider ──── ♥ ────
+  const divY = msgY + Math.round(exportW * 0.028);
+  const lineW = Math.round(exportW * 0.11);
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = 'rgba(255,195,220,0.45)'; ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(exportW / 2 - lineW - 14, divY); ctx.lineTo(exportW / 2 - 14, divY);
+  ctx.moveTo(exportW / 2 + 14, divY); ctx.lineTo(exportW / 2 + lineW + 14, divY);
+  ctx.stroke();
+  ctx.fillStyle = 'rgba(244,132,172,0.92)';
+  ctx.beginPath();
+  const hx = exportW / 2, hy = divY + 1, hs = 6.5;
+  ctx.moveTo(hx, hy + hs);
+  ctx.bezierCurveTo(hx - hs * 1.5, hy, hx - hs * 1.3, hy - hs * 1.2, hx, hy - hs * 0.3);
+  ctx.bezierCurveTo(hx + hs * 1.3, hy - hs * 1.2, hx + hs * 1.5, hy, hx, hy + hs);
+  ctx.fill();
+
+  // Spaced uppercase meta text
+  ctx.fillStyle = 'rgba(255,224,235,0.78)';
+  ctx.font = `500 ${Math.round(exportW * 0.017)}px system-ui, -apple-system, sans-serif`;
+  ctx.fillText(meta.toUpperCase().split('').join('\u2009'), exportW / 2, divY + Math.round(exportW * 0.036));
+  ctx.restore();
+
+  const a = document.createElement('a');
+  a.download = `bloomgift-${label}.png`;
+  a.href = out.toDataURL('image/png');
+  a.click();
+  document.getElementById('downloadModal').classList.remove('open');
+}
+
+document.getElementById('btnDownload').addEventListener('click', () => {
+  document.getElementById('downloadModal').classList.add('open');
+});
+document.querySelectorAll('[data-export]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const [w, h] = btn.dataset.export.split('x').map(Number);
+    exportBouquetPNG(w, h, btn.dataset.label);
+  });
 });
 
 // Share Gift Link (Upstash Redis + stateless ?b= fallback)
