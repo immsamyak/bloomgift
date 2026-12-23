@@ -695,8 +695,8 @@ function addWrappingAndRibbon() {
 
 function buildSparkles() {
   SPK_PTS = []; SPK_HAIR = [];
-  for (let i = 0; i < 380; i++) {
-    const p = [rnd(-2.2, 2.2), rnd(-1.6, 1.9), rnd(-0.7, 0.9)];
+  for (let i = 0; i < 650; i++) {
+    const p = [rnd(-4.8, 4.8), rnd(-3.4, 3.4), rnd(-0.8, 0.8)];
     const r = rand(), c = r < 0.33 ? [1, 0.9, 0.94] : r < 0.66 ? [1, 0.88, 0.25] : [1, 0.58, 0.56];
     const d = [rnd(-0.04, 0.04), rnd(0.02, 0.08), rnd(-0.04, 0.04)], seed = rand();
     put(SPK_PTS, p, c, d, seed, 0);
