@@ -275,6 +275,10 @@
 <div class="hint">Drag 360&deg; &middot; Scroll to zoom &middot; Space to pause</div>
 <div class="bottom-bar">
   <button id="toggleUI" class="txt">Hide UI</button>
+  <button id="btnDownload" class="txt" title="Download image" style="display:inline-flex;align-items:center;gap:5px">
+    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+    Save
+  </button>
   <button id="zoomOut" title="Zoom out">&minus;</button>
   <span class="zoom-readout" id="zoomReadout">100%</span>
   <button id="zoomIn" title="Zoom in">+</button>
@@ -1058,6 +1062,40 @@ function endPointer(e) {
 }
 cv.addEventListener('pointerup', endPointer);
 cv.addEventListener('pointercancel', endPointer);
+
+document.getElementById('btnDownload').addEventListener('click', () => {
+  const out = document.createElement('canvas');
+  out.width = cv.width;
+  out.height = cv.height;
+  const ctx = out.getContext('2d');
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, out.width, out.height);
+  ctx.drawImage(cv, 0, 0);
+
+  const msg = (msgInput.value || 'This is for you').trim();
+  const to = toInput.value.trim(), fr = fromInput.value.trim();
+  const meta = [to ? `For ${to}` : '', fr ? `From ${fr}` : ''].filter(Boolean).join(' \u00b7 ');
+  const s = Math.max(1, out.height / 720);
+
+  ctx.textAlign = 'center';
+  ctx.fillStyle = 'rgba(255,244,246,0.95)';
+  ctx.shadowColor = 'rgba(255,140,170,0.45)';
+  ctx.shadowBlur = 18 * s;
+  ctx.font = `italic ${Math.round(34 * s)}px Georgia, "Times New Roman", serif`;
+  ctx.fillText(msg, out.width / 2, out.height - (meta ? 68 : 48) * s);
+
+  if (meta) {
+    ctx.shadowBlur = 6 * s;
+    ctx.fillStyle = 'rgba(255,222,232,0.82)';
+    ctx.font = `${Math.round(13 * s)}px system-ui, -apple-system, sans-serif`;
+    ctx.fillText(meta.toUpperCase(), out.width / 2, out.height - 40 * s);
+  }
+
+  const a = document.createElement('a');
+  a.download = 'bloomgift-bouquet.png';
+  a.href = out.toDataURL('image/png');
+  a.click();
+});
 
 cv.addEventListener('wheel', e => { e.preventDefault(); setZoom(targetZoom * Math.exp(-e.deltaY * 0.0012)); }, { passive: false });
 document.getElementById('zoomIn').addEventListener('click', () => setZoom(targetZoom * 1.2));
